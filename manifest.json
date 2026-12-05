@@ -5,8 +5,8 @@
   "description": "Koncerty, teatr, wystawy, galerie, kino oraz premiery filmów i gier w jednym miejscu.",
   "lang": "pl",
   "dir": "ltr",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/czas-na-zabawe/",
+  "scope": "/czas-na-zabawe/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f6f7fb",
@@ -17,6 +17,16 @@
     "events"
   ],
   "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
     {
       "src": "icons/icon-192.png",
       "sizes": "192x192",
