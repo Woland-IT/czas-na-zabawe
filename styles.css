@@ -367,5 +367,6 @@ body[data-view="miasto"] .tnav { display: none !important; }
 .install-dlg li { margin: 0 0 8px; font-size: .95rem; }
 .install-dlg .hint { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 12px; padding: 10px 12px; font-size: .88rem; margin: 12px 0 4px; }
 .install-dlg kbd { display: inline-block; padding: 0 6px; border-radius: 6px; background: #eef1ff; color: var(--indigo); font: 650 .9em inherit; }
+.install-dlg .fine { color: var(--muted); font-size: .8rem; margin: 10px 0 0; line-height: 1.4; }
 body.standalone [data-install],
 body.standalone #menuInstall { display: none !important; }

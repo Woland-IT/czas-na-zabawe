@@ -699,6 +699,7 @@
     const brave = !!(navigator.brave && (typeof navigator.brave.isBrave === "function" || navigator.brave.isBrave === true));
     const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     if (ios) {
+      if (brave || /Brave/i.test(ua)) return "ios-brave";
       if (/FxiOS/i.test(ua)) return "fxios";
       if (/CriOS/i.test(ua)) return "ios-chrome";
       if (/EdgiOS/i.test(ua)) return "ios-edge";
@@ -775,52 +776,67 @@
         ]
       },
       ios: {
-        title: "Safari na iPhone’ie i iPadzie",
-        lead: "Na iOS aplikację dodaje się przez udostępnianie, nie przez ten przycisk.",
+        title: "iPhone i iPad",
+        lead: "Na iPhonie i iPadzie aplikację dodaje się przez udostępnianie, nie przez ten przycisk. Te same kroki działają w Safari, Brave i innych przeglądarkach.",
         ol: [
-          "Dotknij przycisku <b>Udostępnij</b> (kwadrat ze strzałką w górę) na pasku Safari.",
+          "Dotknij ikony <b>Udostępnij</b> (kwadrat ze strzałką) w pasku adresu albo w menu przeglądarki.",
           "Przewiń listę i wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
-        ]
+        ],
+        fine: "Starszy iOS (&lt;16.4)? Otwórz stronę w Safari."
+      },
+      "ios-brave": {
+        title: "Brave na iPhone’ie i iPadzie",
+        lead: "W Brave na iOS dodajesz aplikację przez arkusz udostępniania, w tej samej przeglądarce.",
+        ol: [
+          "Dotknij ikony <b>Udostępnij</b> (kwadrat ze strzałką) w pasku adresu albo w menu przeglądarki.",
+          "Przewiń listę i wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ],
+        fine: "Starszy iOS (&lt;16.4)? Otwórz stronę w Safari."
       },
       "ios-chrome": {
         title: "Chrome na iPhone’ie i iPadzie",
-        lead: "Chrome na iOS nie instaluje aplikacji tak jak na Androidzie. Najpewniej zadziała Safari.",
+        lead: "W Chrome na iOS dodajesz aplikację przez arkusz udostępniania, w tej samej przeglądarce.",
         ol: [
-          "Otwórz tę samą stronę w Safari.",
-          "Dotknij <b>Udostępnij</b> (kwadrat ze strzałką), wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
-        ]
+          "Dotknij ikony <b>Udostępnij</b> (kwadrat ze strzałką) w pasku adresu.",
+          "Przewiń listę i wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ],
+        fine: "Starszy iOS (&lt;16.4)? Otwórz stronę w Safari."
       },
       "ios-edge": {
         title: "Edge na iPhone’ie i iPadzie",
-        lead: "Najpewniej zadziała dodanie skrótu przez Safari.",
+        lead: "W Edge na iOS dodajesz aplikację przez arkusz udostępniania, w tej samej przeglądarce.",
         ol: [
-          "Otwórz tę samą stronę w Safari.",
-          "Dotknij <b>Udostępnij</b>, wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
-        ]
+          "Dotknij ikony <b>Udostępnij</b> (kwadrat ze strzałką) w pasku adresu albo w menu Edge.",
+          "Przewiń listę i wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ],
+        fine: "Starszy iOS (&lt;16.4)? Otwórz stronę w Safari."
       },
       "ios-opera": {
         title: "Opera na iPhone’ie i iPadzie",
-        lead: "Najpewniej zadziała dodanie skrótu przez Safari.",
+        lead: "W Operze na iOS dodajesz aplikację przez arkusz udostępniania, w tej samej przeglądarce.",
         ol: [
-          "Otwórz tę samą stronę w Safari.",
-          "Dotknij <b>Udostępnij</b>, wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
-        ]
+          "Dotknij ikony <b>Udostępnij</b> (kwadrat ze strzałką) w pasku adresu albo w menu Opery.",
+          "Przewiń listę i wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ],
+        fine: "Starszy iOS (&lt;16.4)? Otwórz stronę w Safari."
       },
       "ios-ddg": {
         title: "DuckDuckGo na iPhone’ie i iPadzie",
-        lead: "Najpewniej zadziała dodanie skrótu przez Safari.",
+        lead: "W DuckDuckGo na iOS dodajesz aplikację przez arkusz udostępniania, w tej samej przeglądarce.",
         ol: [
-          "Otwórz tę samą stronę w Safari.",
-          "Dotknij <b>Udostępnij</b>, wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
-        ]
+          "Dotknij ikony <b>Udostępnij</b> (kwadrat ze strzałką) w pasku adresu albo w menu przeglądarki.",
+          "Przewiń listę i wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ],
+        fine: "Starszy iOS (&lt;16.4)? Otwórz stronę w Safari."
       },
       fxios: {
         title: "Firefox na iPhone’ie i iPadzie",
-        lead: "Firefox na iOS nie dodaje aplikacji do ekranu głównego. Zrób to w Safari.",
+        lead: "W Firefoksie na iOS dodajesz aplikację przez arkusz udostępniania, w tej samej przeglądarce.",
         ol: [
-          "Otwórz tę samą stronę w Safari.",
-          "Dotknij <b>Udostępnij</b> (kwadrat ze strzałką), wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
-        ]
+          "Dotknij menu przeglądarki, potem <b>Udostępnij</b>.",
+          "Wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ],
+        fine: "Starszy iOS (&lt;16.4)? Otwórz stronę w Safari."
       },
       other: {
         title: "Dodaj do ekranu głównego",
@@ -828,7 +844,7 @@
         ol: [
           "Otwórz menu przeglądarki (trzy kropki <kbd>⋮</kbd> albo przycisk Udostępnij).",
           "Wybierz <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b> i potwierdź.",
-          "Na iPhonie i iPadzie zrób to w Safari: Udostępnij → <b>Do ekranu początkowego</b>."
+          "Na iPhonie i iPadzie: Udostępnij → <b>Do ekranu początkowego</b> → Dodaj."
         ]
       }
     };
@@ -840,7 +856,8 @@
     const name = kind === "other" ? "tej przeglądarki" : d.title;
     return `<p>Instrukcja dla <b>${name}</b>. ${d.lead}</p>
       <ol>${d.ol.map((t) => `<li>${t}</li>`).join("")}</ol>
-      ${d.hint ? `<p class="hint">${d.hint}</p>` : ""}`;
+      ${d.hint ? `<p class="hint">${d.hint}</p>` : ""}
+      ${d.fine ? `<p class="fine">${d.fine}</p>` : ""}`;
   }
   function syncInstallUI() {
     const on = isStandalone();
@@ -1508,8 +1525,25 @@
   loadAll();
 
   if ("serviceWorker" in navigator) {
+    // Przeładuj raz, gdy nowy SW przejmie stronę (nie przy pierwszej instalacji).
+    if (navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (window.__CNZ_RELOADING) return;
+        window.__CNZ_RELOADING = true;
+        location.reload();
+      });
+    }
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js").then((reg) => { window.__CNZ_SW = reg; }).catch((e) => console.warn("SW", e));
+      navigator.serviceWorker.register("sw.js").then((reg) => {
+        window.__CNZ_SW = reg;
+        const poke = () => { if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" }); };
+        poke();
+        reg.addEventListener("updatefound", () => {
+          const w = reg.installing;
+          if (!w) return;
+          w.addEventListener("statechange", () => { if (w.state === "installed") poke(); });
+        });
+      }).catch((e) => console.warn("SW", e));
     });
   }
 })();

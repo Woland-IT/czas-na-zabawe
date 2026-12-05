@@ -1,5 +1,5 @@
 /* Service worker „Czas na zabawę”: powłoka aplikacji z cache, dane network-first z zapasem w cache. */
-const VERSION = "cnz-v4";
+const VERSION = "cnz-v5";
 const SHELL_CACHE = `${VERSION}-shell`;
 const DATA_CACHE = "cnz-data"; // wspólny między wersjami, żeby offline działał po aktualizacji
 const SHELL = [
@@ -66,4 +66,8 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === self.location.origin && url.pathname.startsWith(new URL(self.registration.scope).pathname)) {
     event.respondWith(staleWhileRevalidate(req));
   }
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
