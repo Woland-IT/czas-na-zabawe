@@ -669,19 +669,27 @@
     if (!a.length) return "";
     return `<div class="afilters">${a.map(([k, l]) => `<button type="button" class="achip" data-clear="${k}">${esc(l)} ${icon("x")}</button>`).join("")}<button type="button" class="linkbtn" data-clear="all">Wyczyść</button></div>`;
   }
-  function headerHTML() {
+  function heroHTML() {
     const c = effCity();
-    return `<div class="brandrow">
-        <div class="brand"><span class="appic">${icon("calendar")}</span><div><b>Czas na zabawę</b><small>koncerty · teatr · kino · wystawy</small></div></div>
-        <div class="hbtns"><button class="iconbtn" type="button" data-share="app" aria-label="Udostępnij aplikację">${icon("share")}</button><a class="iconbtn" href="#ustawienia" aria-label="Więcej">${icon("dots")}</a></div>
-      </div>
-      <a class="bigtitle" href="#miasto">${(() => { const w = `Wydarzenia ${cityLoc(c)}`.split(" "); const last = w.pop(); return `${esc(w.join(" "))} <span class="nw">${esc(last)}${icon("chevdown")}</span>`; })()}</a>
+    return `<h1 class="pagetitle">Wydarzenia ${esc(cityLoc(c))}</h1>
       <p class="lead">${c === ALL ? "Odkrywaj najlepsze wydarzenia w całym kraju" : "Odkrywaj najlepsze wydarzenia w mieście"}</p>`;
+  }
+  function syncChrome() {
+    const lab = $("#cityLabel");
+    if (lab) lab.textContent = city ? cityName(effCity()) : "Wybierz miasto";
+    const btn = $("#cityBtn");
+    if (btn) btn.setAttribute("aria-label", city ? `Miasto: ${cityName(effCity())}. Zmień miasto` : "Wybierz miasto");
+    const nonDef = Object.keys(F_DEF).some((k) => filt[k] !== F_DEF[k]) || enabled.length !== SOURCES.length;
+    document.querySelectorAll("#filterBtn, .filterbtn").forEach((b) => b.classList.toggle("dot", nonDef));
+    const inst = $("#menuInstall");
+    if (inst) inst.hidden = false;
+    const h = $("#chrome");
+    if (h) document.documentElement.style.setProperty("--chrome-h", h.offsetHeight + "px");
   }
 
   function renderHome() {
     const c = ctx();
-    const parts = [noticeHTML(), activeFiltersHTML(false)];
+    const parts = [noticeHTML()];
     const shownIds = {};
     let any = false;
     for (const sec of SECTIONS) {
@@ -722,7 +730,7 @@
     view().innerHTML = `
       <div class="vhead"><button class="iconbtn" type="button" data-back aria-label="Wstecz">${icon("back")}</button>
         <div><h2>${esc(sec.title)}</h2><p>${isLoading() && !items.length ? "Wczytuję…" : esc(nEv(items.length))} · ${esc(sec.national ? "cała Polska" : cityName(effCity()))}</p></div></div>
-      ${noticeHTML()}${activeFiltersHTML(true)}
+      ${noticeHTML()}
       <div class="vlist">${g.html || (isLoading() ? skeleton(4) : `<div class="empty">${icon("search")}<p>Nic tu nie ma dla wybranych filtrów.</p></div>`)}</div>
       ${g.cards < items.length ? `<button class="morebtn" type="button" data-more="${key}">Pokaż więcej (${items.length - g.cards})</button>` : ""}
       ${footerHTML()}`;
@@ -744,7 +752,6 @@
     const key = "szukaj";
     const g = groupedList(items, c, listShown[key] || PAGE);
     view().innerHTML = `<div class="vhead"><div><h2>Wyniki dla „${esc(q)}”</h2><p>${esc(nEv(items.length))} · ${esc(cityName(effCity()))}</p></div></div>
-      ${activeFiltersHTML(true)}
       <div class="vlist">${g.html || `<div class="empty">${icon("search")}<p>Nic nie znaleziono. Spróbuj innego słowa${effCity() !== ALL ? " albo wybierz „Cała Polska”" : ""}.</p></div>`}</div>
       ${g.cards < items.length ? `<button class="morebtn" type="button" data-more="${key}">Pokaż więcej (${items.length - g.cards})</button>` : ""}
       ${footerHTML()}`;
@@ -943,21 +950,88 @@
   /* =====================================================================
      PASEK SZUKANIA, ARKUSZ FILTRÓW, NAWIGACJA
      ===================================================================== */
-  const CHIPS = [["dzis", "Dzisiaj"], ["weekend", "Weekend"], ["koncerty", "Koncerty"], ["teatr", "Teatr"], ["wystawy", "Wystawy"], ["kino", "Kino"],
+  const DATE_CHIPS = [["", "Wszystko"], ["dzis", "Dziś"], ["weekend", "Weekend"]];
+  const CAT_CHIPS = [["koncerty", "Koncerty"], ["teatr", "Teatr"], ["wystawy", "Wystawy"], ["kino", "Kino"],
     ["dzieci", "Dla dzieci"], ["darmowe", "Za darmo"], ["filmy", "Premiery filmów"], ["gry", "Gry"]];
+  function activeSection() { return route.base === "lista" ? route.arg : (route.base === "start" ? "" : null); }
+  function revealChip(el) {
+    if (!el) return;
+    const box = el.closest(".chips");
+    if (box) box.scrollLeft = Math.max(0, el.offsetLeft - box.clientWidth / 2 + el.offsetWidth / 2);
+  }
+  function renderActiveBar() {
+    const bar = $("#activeBar");
+    if (!bar) return;
+    const html = activeFiltersHTML(true);
+    bar.innerHTML = html;
+    bar.hidden = !html;
+  }
   function renderChips() {
     const c = ctx();
     const loaded = !isLoading();
-    const active = route.base === "lista" ? route.arg : (route.base === "start" ? "" : null);
-    const html = `<a class="chip${active === "" ? " on" : ""}" href="#start">Wszystko</a>` + CHIPS.map(([id, label]) => {
-      if (loaded && !sectionItems(SEC[id], c, false).length) return "";
-      return `<a class="chip${active === id ? " on" : ""}" href="#lista/${id}">${esc(label)}</a>`;
-    }).join("");
-    $("#chips").innerHTML = html;
-    const on = $("#chips .chip.on");
-    if (on) { const box = $("#chips"); box.scrollLeft = Math.max(0, on.offsetLeft - box.clientWidth / 2 + on.offsetWidth / 2); }
-    const nonDef = Object.keys(F_DEF).some((k) => filt[k] !== F_DEF[k]) || enabled.length !== SOURCES.length;
-    $("#filterBtn").classList.toggle("dot", nonDef);
+    const active = activeSection();
+    const dateEl = $("#dateChips"), catEl = $("#catChips");
+    if (dateEl) {
+      dateEl.innerHTML = DATE_CHIPS.map(([id, label]) => {
+        const on = (id === "" && active === "" && filt.range === "all") || (id && active === id);
+        const href = id ? `#lista/${id}` : "#start";
+        return `<a class="chip${on ? " on" : ""}" href="${href}">${esc(label)}</a>`;
+      }).join("");
+      revealChip(dateEl.querySelector(".chip.on"));
+    }
+    if (catEl) {
+      catEl.innerHTML = CAT_CHIPS.map(([id, label]) => {
+        if (loaded && SEC[id] && !sectionItems(SEC[id], c, false).length) return "";
+        return `<a class="chip${active === id ? " on" : ""}" href="#lista/${id}">${esc(label)}</a>`;
+      }).join("");
+      revealChip(catEl.querySelector(".chip.on"));
+    }
+    renderActiveBar();
+    renderSidebar();
+    syncChrome();
+  }
+  function renderSidebar() {
+    const el = $("#sidebar");
+    if (!el) return;
+    const show = ["start", "lista", "szukaj"].includes(route.base);
+    document.body.classList.toggle("hasside", show);
+    if (!show) { el.innerHTML = ""; return; }
+    const c = ctx();
+    const active = activeSection();
+    const dates = [
+      ["#start", "Wszystko", active === "" && filt.range === "all"],
+      ["#lista/dzis", "Dziś", active === "dzis"],
+      ["#lista/weekend", "Weekend", active === "weekend"],
+      ["#lista/wszystkie", "7 dni", active === "wszystkie" && filt.range === "week", "week"],
+    ];
+    const catCount = {};
+    for (const it of all) if (inScope(it) && upcoming(it, c) && passGlobal(it, false)) catCount[it.cat] = (catCount[it.cat] || 0) + 1;
+    const areas = {};
+    for (const it of all) if (inScope(it) && upcoming(it, c) && it.area && it.city === effCity()) areas[it.area] = (areas[it.area] || 0) + 1;
+    const areaList = Object.keys(areas).sort((a, b) => a.localeCompare(b, "pl"));
+    const sup = scopeSupport();
+    const cats = [
+      ["", "Wszystkie", "sparkle", Object.values(catCount).reduce((a, b) => a + b, 0), "#start"],
+      ...SECTIONS.filter((s) => s.id !== "dzis" && s.id !== "weekend" && s.id !== "wszystkie").map((s) => {
+        const n = sectionItems(s, c, false).length;
+        return [s.id, s.short || s.title, s.icon, n, `#lista/${s.id}`];
+      }).filter((x) => x[3] > 0 || active === x[0]),
+    ];
+    el.innerHTML = `<div class="sidecard">
+      <h3>Kiedy</h3>
+      <div class="side-dates">${dates.map(([href, label, on, range]) =>
+        `<a href="${href}" class="${on ? "on" : ""}"${range ? ` data-siderange="${range}"` : (href === "#start" ? ' data-siderange="all"' : "")}>${esc(label)}</a>`).join("")}</div>
+      <h3>Tylko</h3>
+      <label class="sw${sup.free ? "" : " off"}"><span>${icon("gift")}Za darmo</span><input type="checkbox" id="sideFree" ${filt.free ? "checked" : ""} ${sup.free ? "" : "disabled"}><i></i></label>
+      <label class="sw${sup.kids ? "" : " off"}"><span>${icon("smile")}Dla dzieci</span><input type="checkbox" id="sideKids" ${filt.kids ? "checked" : ""} ${sup.kids ? "" : "disabled"}><i></i></label>
+      ${areaList.length ? `<h3>Dzielnica</h3><select id="sideArea"><option value="">Wszystkie dzielnice</option>${areaList.map((a) => `<option ${filt.district === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>` : ""}
+      <h3>Kategoria</h3>
+      <ul class="side-cat">${cats.map(([id, name, icn, n, href]) => {
+        const catId = (SEC[id] && SEC[id].cats && SEC[id].cats[0]) || (id === "filmy" || id === "vod" ? "film" : id === "gry" ? "gry" : id === "trwa" || id === "wystawy" ? "wystawa" : id === "dzieci" || id === "spotkania" ? "spotkania" : id === "darmowe" ? "inne" : id);
+        const u = cui(catId);
+        return `<li><a href="${href}" class="${active === id ? "on" : ""}"><span class="cbadge" style="--cat:${u.ink};background:${u.ink}">${icon(icn)}</span><b>${esc(name)}</b><em>${n.toLocaleString("pl-PL")}</em></a></li>`;
+      }).join("")}</ul>
+    </div>`;
   }
 
   function scopeSupport() {
@@ -999,16 +1073,31 @@
   function filtersChanged() {
     lsSet("filt", filt);
     Object.keys(listShown).forEach((k) => delete listShown[k]);
+    const y = window.scrollY;
     renderBase();
+    window.scrollTo(0, y);
     if ($("#sheet").open) renderSheet();
+  }
+
+  function openMenu() {
+    const m = $("#moreMenu"), b = $("#moreBtn");
+    if (!m) return;
+    m.hidden = false;
+    if (b) b.setAttribute("aria-expanded", "true");
+  }
+  function closeMenu() {
+    const m = $("#moreMenu"), b = $("#moreBtn");
+    if (!m || m.hidden) return;
+    m.hidden = true;
+    if (b) b.setAttribute("aria-expanded", "false");
   }
 
   function updateNav() {
     const b = route.detail ? (route.prevBase || "start") : route.base;
-    document.querySelectorAll(".bnav a").forEach((a) => a.classList.toggle("on", a.dataset.nav === (b === "lista" ? "start" : b === "miasto" ? "ustawienia" : b)));
+    const key = b === "lista" ? "start" : b === "miasto" ? "ustawienia" : b;
+    document.querySelectorAll(".bnav a, .tnav a").forEach((a) => a.classList.toggle("on", a.dataset.nav === key));
     const n = Object.keys(favs).length;
-    const badge = $("#favBadge");
-    badge.textContent = n; badge.hidden = !n;
+    document.querySelectorAll(".fav-badge").forEach((badge) => { badge.textContent = n; badge.hidden = !n; });
   }
 
   /* =====================================================================
@@ -1030,7 +1119,8 @@
   function renderBase() {
     const b = route.base;
     document.body.dataset.view = b;
-    $("#appHeader").innerHTML = b === "start" ? headerHTML() : "";
+    const hero = $("#pageHero");
+    if (hero) hero.innerHTML = b === "start" ? heroHTML() : "";
     if (b === "start") renderHome();
     else if (b === "lista") renderListView(route.arg);
     else if (b === "szukaj") renderSearch();
@@ -1039,6 +1129,7 @@
     else if (b === "miasto") renderCityPicker();
     renderChips();
     updateNav();
+    syncChrome();
   }
   function onRoute() {
     if (!history.state || history.state.cnz == null) history.replaceState({ cnz: replacing ? histIdx : histIdx + 1 }, "");
@@ -1108,6 +1199,31 @@
     $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
     $("#qClear").addEventListener("click", () => { $("#q").value = ""; q = ""; syncClear(); if (route.base === "szukaj") renderBase(); $("#q").focus(); });
     $("#filterBtn").addEventListener("click", openSheet);
+    const moreBtn = $("#moreBtn"), moreMenu = $("#moreMenu");
+    if (moreBtn && moreMenu) {
+      moreBtn.addEventListener("click", (e) => { e.stopPropagation(); moreMenu.hidden ? openMenu() : closeMenu(); });
+    }
+    document.addEventListener("pointerdown", (e) => {
+      if (!moreMenu || moreMenu.hidden) return;
+      if (moreMenu.contains(e.target) || moreBtn.contains(e.target)) return;
+      closeMenu();
+    });
+    const about = $("#aboutDlg");
+    if (about) about.addEventListener("click", (e) => { if (e.target.id === "aboutDlg") about.close(); });
+    $("#sidebar").addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.id === "sideArea") filt.district = t.value;
+      else if (t.id === "sideFree") filt.free = t.checked;
+      else if (t.id === "sideKids") filt.kids = t.checked;
+      else return;
+      filtersChanged();
+    });
+    $("#dateChips").addEventListener("click", (e) => {
+      const a = e.target.closest("a");
+      if (!a) return;
+      if (a.getAttribute("href") === "#start" && filt.range !== "all") { filt.range = "all"; lsSet("filt", filt); }
+    });
+    window.addEventListener("resize", () => syncChrome());
     $("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(false); });
     $("#sheet").addEventListener("change", (e) => {
       const t = e.target;
@@ -1123,9 +1239,19 @@
       if (t.dataset && t.dataset.src && !t.closest("#sheet")) toggleSource(t.dataset.src, t.checked);
     });
     document.addEventListener("click", (e) => {
-      const t = e.target.closest("[data-fav],[data-back],[data-share],[data-ics],[data-more],[data-city],[data-clear],[data-range],[data-closesheet],[data-refresh],[data-install],[data-srcall],[data-clearpast]");
+      const t = e.target.closest("[data-fav],[data-back],[data-share],[data-ics],[data-more],[data-city],[data-clear],[data-range],[data-closesheet],[data-refresh],[data-install],[data-srcall],[data-clearpast],[data-go],[data-openfilters],[data-about],[data-closeabout],[data-siderange]");
       if (!t) return;
       const d = t.dataset;
+      if (d.go) { closeMenu(); if (d.go === "miasto" || d.go === "ustawienia" || d.go === "start") { location.hash = "#" + d.go; } return; }
+      if ("openfilters" in d) { closeMenu(); openSheet(); return; }
+      if ("about" in d) { closeMenu(); const a = $("#aboutDlg"); if (a && !a.open) a.showModal(); return; }
+      if ("closeabout" in d) { const a = $("#aboutDlg"); if (a && a.open) a.close(); return; }
+      if (d.siderange) {
+        filt.range = d.siderange;
+        lsSet("filt", filt);
+        /* hash change will re-render; if staying on same hash, refresh */
+        setTimeout(() => { if (location.hash === (t.getAttribute("href") || "").replace(/^[^#]*/, "") || (d.siderange === "all" && (location.hash === "" || location.hash === "#start"))) { const y = window.scrollY; renderBase(); window.scrollTo(0, y); } }, 0);
+      }
       if (d.fav) { e.preventDefault(); e.stopPropagation(); toggleFav(d.fav); if (route.base === "ulubione" && !route.detail) renderBase(); return; }
       if ("back" in d) { e.preventDefault(); goBack(); return; }
       if (d.share) { shareIt(d.share === "app" ? null : (byId.get(d.share) || favs[d.share])); return; }
@@ -1147,12 +1273,23 @@
       }
       if (d.range) { filt.range = d.range; filtersChanged(); return; }
       if ("closesheet" in d) { closeSheet(d.closesheet === "apply"); return; }
-      if ("refresh" in d) { loadAll(); toast("Odświeżam dane…"); return; }
-      if ("install" in d && deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; renderBase(); }); return; }
+      if ("refresh" in d) { closeMenu(); loadAll(); toast("Odświeżam dane…"); return; }
+      if ("install" in d) {
+        closeMenu();
+        if (deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; syncChrome(); }); }
+        else toast("Android: menu przeglądarki → „Zainstaluj aplikację”. iPhone: Udostępnij → „Do ekranu początkowego”.");
+        return;
+      }
       if (d.srcall) { enabled = d.srcall === "1" ? SOURCES.map((s) => s.id) : []; lsSet("sources", enabled); rebuild(); scheduleRender(); return; }
       if ("clearpast" in d) { const t0 = todayISO(); for (const [id, s] of Object.entries(favs)) if ((s.last || s.end || s.date) < t0) delete favs[id]; lsSet("favs", favs); renderBase(); }
     });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && route.detail) goBack(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (moreMenu && !moreMenu.hidden) { closeMenu(); e.preventDefault(); return; }
+        const a = $("#aboutDlg"); if (a && a.open) { a.close(); e.preventDefault(); return; }
+        if (route.detail) goBack();
+      }
+    });
     window.addEventListener("hashchange", onRoute);
     window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; if (route.base === "ustawienia") renderBase(); });
   }
