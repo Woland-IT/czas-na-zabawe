@@ -6,6 +6,13 @@ repertuar kin (Sieradz, Zduńska Wola, Wieluń, Kalisz), premiery filmów i gier
 
 **Strona:** https://woland-it.github.io/czas-na-zabawe/
 
+## Wersja 2.0 – układ
+- Przy pierwszym uruchomieniu wybór miasta (zapamiętany; zmiana w nagłówku).
+- Ekran główny z krótkimi sekcjami: Dziś, Ten weekend, Trwa teraz, Koncerty, Teatr, Kino, Dla dzieci, Za darmo, Spotkania, Festiwale, premiery filmów, seriali i gier (ogólnopolskie). Każda ma „Zobacz wszystkie” z pełną listą i stronicowaniem.
+- Filtry w arkuszu od dołu: zakres dat, kategoria, dzielnica, za darmo, dla dzieci, źródła danych.
+- Szczegóły pod linkiem `#e/<id>`: dodaj do kalendarza (.ics), udostępnij, mapa, bilet lub źródło. Ulubione zapisywane w przeglądarce.
+- Grafiki kart to generowane SVG (gradient i ikona kategorii) – bazy nie mają zdjęć.
+
 ## Jak to działa
 - Czysty HTML + CSS + JavaScript, bez frameworków i bez kroku budowania.
 - Przy starcie aplikacja pobiera aktualne pliki JSON prosto z `raw.githubusercontent.com` (zapasowo z GitHub Pages danego repozytorium).
