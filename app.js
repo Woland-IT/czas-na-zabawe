@@ -681,10 +681,192 @@
     if (btn) btn.setAttribute("aria-label", city ? `Miasto: ${cityName(effCity())}. Zmień miasto` : "Wybierz miasto");
     const nonDef = Object.keys(F_DEF).some((k) => filt[k] !== F_DEF[k]) || enabled.length !== SOURCES.length;
     document.querySelectorAll("#filterBtn, .filterbtn").forEach((b) => b.classList.toggle("dot", nonDef));
-    const inst = $("#menuInstall");
-    if (inst) inst.hidden = false;
+    syncInstallUI();
     const h = $("#chrome");
     if (h) document.documentElement.style.setProperty("--chrome-h", h.offsetHeight + "px");
+  }
+
+  function isStandalone() {
+    return (window.matchMedia && (
+      window.matchMedia("(display-mode: standalone)").matches
+      || window.matchMedia("(display-mode: fullscreen)").matches
+      || window.matchMedia("(display-mode: minimal-ui)").matches
+    )) || navigator.standalone === true;
+  }
+  // Kolejność ma znaczenie: Brave/Opera/Edge/Samsung/DDG/Firefox przed ogólnym Chrome.
+  function installKind() {
+    const ua = navigator.userAgent || "";
+    const brave = !!(navigator.brave && (typeof navigator.brave.isBrave === "function" || navigator.brave.isBrave === true));
+    const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (ios) {
+      if (/FxiOS/i.test(ua)) return "fxios";
+      if (/CriOS/i.test(ua)) return "ios-chrome";
+      if (/EdgiOS/i.test(ua)) return "ios-edge";
+      if (/OPiOS|OPT\//i.test(ua)) return "ios-opera";
+      if (/DuckDuckGo/i.test(ua)) return "ios-ddg";
+      return "ios";
+    }
+    if (/DuckDuckGo/i.test(ua)) return "ddg";
+    if (/SamsungBrowser/i.test(ua)) return "samsung";
+    if (brave || /Brave/i.test(ua)) return "brave";
+    if (/OPR\/|Opera/i.test(ua)) return "opera";
+    if (/Edg/i.test(ua)) return "edge";
+    if (/Firefox|Fennec/i.test(ua)) return "firefox";
+    if (/Chrome|Chromium|CriOS/i.test(ua)) return "chrome";
+    return "other";
+  }
+  function installHelp(kind) {
+    const steps = {
+      firefox: {
+        title: "Firefox i Fennec",
+        lead: "Ta przeglądarka nie otwiera okna instalacji z wnętrza aplikacji. Dodaj skrót z menu samej przeglądarki.",
+        ol: [
+          "Dotknij menu przeglądarki (trzy kropki <kbd>⋮</kbd>) na dolnym lub górnym pasku, obok adresu strony – nie przycisku „…” w tej aplikacji.",
+          "Wybierz <b>Zainstaluj</b> albo <b>Dodaj do ekranu głównego</b>, potem <b>Dodaj</b>."
+        ],
+        hint: "Jeśli nic się nie pojawia: w ustawieniach Androida otwórz Aplikacje → Fennec (lub Firefox) → Uprawnienia i włącz tworzenie skrótów na ekranie głównym. Potem spróbuj jeszcze raz."
+      },
+      ddg: {
+        title: "DuckDuckGo",
+        lead: "DuckDuckGo nie ma okna instalacji w aplikacji. Skrót dodajesz z menu przeglądarki.",
+        ol: [
+          "Dotknij menu przeglądarki (trzy kropki <kbd>⋮</kbd>) na pasku DuckDuckGo.",
+          "Wybierz <b>Dodaj do ekranu głównego</b>, potem potwierdź."
+        ]
+      },
+      samsung: {
+        title: "Samsung Internet",
+        lead: "Jeśli nie pojawiło się automatyczne okno, dodaj aplikację z menu przeglądarki.",
+        ol: [
+          "Dotknij menu przeglądarki (trzy kreski lub <kbd>⋮</kbd>) na dole ekranu.",
+          "Wybierz <b>Dodaj stronę do</b> albo <b>Dodaj skrót do ekranu głównego</b>, potem <b>Dodaj</b>."
+        ]
+      },
+      brave: {
+        title: "Brave",
+        lead: "Jeśli nie pojawiło się automatyczne okno instalacji, użyj menu przeglądarki.",
+        ol: [
+          "Dotknij menu Brave (trzy kropki <kbd>⋮</kbd>).",
+          "Wybierz <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>, potem potwierdź."
+        ]
+      },
+      opera: {
+        title: "Opera",
+        lead: "Jeśli nie pojawiło się automatyczne okno instalacji, użyj menu przeglądarki.",
+        ol: [
+          "Dotknij logo Opery lub przycisku menu na dole ekranu.",
+          "Wybierz <b>Ekran główny</b> albo <b>Dodaj do ekranu głównego</b>, potem potwierdź."
+        ]
+      },
+      edge: {
+        title: "Microsoft Edge",
+        lead: "Jeśli nie pojawiło się automatyczne okno instalacji, użyj menu przeglądarki.",
+        ol: [
+          "Dotknij menu Edge (trzy kropki <kbd>⋮</kbd>).",
+          "Wybierz <b>Dodaj do telefonu</b> albo <b>Zainstaluj aplikację</b>, potem potwierdź."
+        ]
+      },
+      chrome: {
+        title: "Chrome",
+        lead: "Jeśli nie pojawiło się automatyczne okno instalacji, użyj menu przeglądarki.",
+        ol: [
+          "Dotknij menu Chrome (trzy kropki <kbd>⋮</kbd>) na pasku przeglądarki.",
+          "Wybierz <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b>, potem <b>Zainstaluj</b>."
+        ]
+      },
+      ios: {
+        title: "Safari na iPhone’ie i iPadzie",
+        lead: "Na iOS aplikację dodaje się przez udostępnianie, nie przez ten przycisk.",
+        ol: [
+          "Dotknij przycisku <b>Udostępnij</b> (kwadrat ze strzałką w górę) na pasku Safari.",
+          "Przewiń listę i wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ]
+      },
+      "ios-chrome": {
+        title: "Chrome na iPhone’ie i iPadzie",
+        lead: "Chrome na iOS nie instaluje aplikacji tak jak na Androidzie. Najpewniej zadziała Safari.",
+        ol: [
+          "Otwórz tę samą stronę w Safari.",
+          "Dotknij <b>Udostępnij</b> (kwadrat ze strzałką), wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ]
+      },
+      "ios-edge": {
+        title: "Edge na iPhone’ie i iPadzie",
+        lead: "Najpewniej zadziała dodanie skrótu przez Safari.",
+        ol: [
+          "Otwórz tę samą stronę w Safari.",
+          "Dotknij <b>Udostępnij</b>, wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ]
+      },
+      "ios-opera": {
+        title: "Opera na iPhone’ie i iPadzie",
+        lead: "Najpewniej zadziała dodanie skrótu przez Safari.",
+        ol: [
+          "Otwórz tę samą stronę w Safari.",
+          "Dotknij <b>Udostępnij</b>, wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ]
+      },
+      "ios-ddg": {
+        title: "DuckDuckGo na iPhone’ie i iPadzie",
+        lead: "Najpewniej zadziała dodanie skrótu przez Safari.",
+        ol: [
+          "Otwórz tę samą stronę w Safari.",
+          "Dotknij <b>Udostępnij</b>, wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ]
+      },
+      fxios: {
+        title: "Firefox na iPhone’ie i iPadzie",
+        lead: "Firefox na iOS nie dodaje aplikacji do ekranu głównego. Zrób to w Safari.",
+        ol: [
+          "Otwórz tę samą stronę w Safari.",
+          "Dotknij <b>Udostępnij</b> (kwadrat ze strzałką), wybierz <b>Do ekranu początkowego</b>, potem <b>Dodaj</b>."
+        ]
+      },
+      other: {
+        title: "Dodaj do ekranu głównego",
+        lead: "W tej przeglądarce otwórz menu (zwykle trzy kropki) i poszukaj opcji instalacji.",
+        ol: [
+          "Otwórz menu przeglądarki (trzy kropki <kbd>⋮</kbd> albo przycisk Udostępnij).",
+          "Wybierz <b>Zainstaluj aplikację</b> albo <b>Dodaj do ekranu głównego</b> i potwierdź.",
+          "Na iPhonie i iPadzie zrób to w Safari: Udostępnij → <b>Do ekranu początkowego</b>."
+        ]
+      }
+    };
+    const d = steps[kind] || steps.other;
+    return { kind, ...d };
+  }
+  function installHelpHTML(kind) {
+    const d = installHelp(kind);
+    const name = kind === "other" ? "tej przeglądarki" : d.title;
+    return `<p>Instrukcja dla <b>${name}</b>. ${d.lead}</p>
+      <ol>${d.ol.map((t) => `<li>${t}</li>`).join("")}</ol>
+      ${d.hint ? `<p class="hint">${d.hint}</p>` : ""}`;
+  }
+  function syncInstallUI() {
+    const on = isStandalone();
+    document.body.classList.toggle("standalone", on);
+    const inst = $("#menuInstall");
+    if (inst) inst.hidden = on;
+  }
+  function openInstallHelp() {
+    const dlg = $("#installDlg"), body = $("#installBody");
+    if (!dlg || !body) return;
+    body.innerHTML = installHelpHTML(installKind());
+    if (!dlg.open) dlg.showModal();
+  }
+  function closeInstallHelp() {
+    const dlg = $("#installDlg");
+    if (dlg && dlg.open) dlg.close();
+  }
+  function requestInstall() {
+    closeMenu();
+    if (isStandalone()) { toast("Aplikacja jest już na ekranie głównym."); return; }
+    if (deferredInstall) {
+      deferredInstall.prompt();
+      deferredInstall.userChoice.finally(() => { deferredInstall = null; syncChrome(); });
+      return;
+    }
+    openInstallHelp();
   }
 
   function renderHome() {
@@ -790,7 +972,7 @@
       <div class="panel"><div class="phead"><b>Źródła danych</b><span><button class="linkbtn" type="button" data-srcall="1">Wszystkie</button><button class="linkbtn" type="button" data-srcall="0">Żadne</button></span></div>${sourcesListHTML()}</div>
       <div class="panel">
         <button class="arow" type="button" data-refresh><span class="tile">${icon("refresh")}</span><span>Odśwież dane</span>${icon("chev")}</button>
-        ${deferredInstall ? `<button class="arow" type="button" data-install><span class="tile">${icon("download")}</span><span>Zainstaluj aplikację</span>${icon("chev")}</button>` : `<div class="prow"><span class="tile">${icon("download")}</span><div><b>Dodaj do ekranu głównego</b><small>Android: menu przeglądarki → „Zainstaluj aplikację”. iPhone: Udostępnij → „Do ekranu początkowego”.</small></div></div>`}
+        ${isStandalone() ? "" : `<button class="arow" type="button" data-install><span class="tile">${icon("download")}</span><span>Zainstaluj aplikację</span>${icon("chev")}</button>`}
       </div>
       <div class="panel about"><b>O aplikacji</b><p>„Czas na zabawę” łączy bazy WolandIT: wydarzenia Warszawy i Wrocławia, koncerty, teatry, wystawy w muzeach i galeriach, repertuar kin, premiery filmów i gier oraz spotkania KMF Sagitta. Dane odświeżają się automatycznie w repozytoriach na GitHubie.</p></div>
       ${footerHTML()}`;
@@ -1239,13 +1421,14 @@
       if (t.dataset && t.dataset.src && !t.closest("#sheet")) toggleSource(t.dataset.src, t.checked);
     });
     document.addEventListener("click", (e) => {
-      const t = e.target.closest("[data-fav],[data-back],[data-share],[data-ics],[data-more],[data-city],[data-clear],[data-range],[data-closesheet],[data-refresh],[data-install],[data-srcall],[data-clearpast],[data-go],[data-openfilters],[data-about],[data-closeabout],[data-siderange]");
+      const t = e.target.closest("[data-fav],[data-back],[data-share],[data-ics],[data-more],[data-city],[data-clear],[data-range],[data-closesheet],[data-refresh],[data-install],[data-srcall],[data-clearpast],[data-go],[data-openfilters],[data-about],[data-closeabout],[data-closeinstall],[data-siderange]");
       if (!t) return;
       const d = t.dataset;
       if (d.go) { closeMenu(); if (d.go === "miasto" || d.go === "ustawienia" || d.go === "start") { location.hash = "#" + d.go; } return; }
       if ("openfilters" in d) { closeMenu(); openSheet(); return; }
       if ("about" in d) { closeMenu(); const a = $("#aboutDlg"); if (a && !a.open) a.showModal(); return; }
       if ("closeabout" in d) { const a = $("#aboutDlg"); if (a && a.open) a.close(); return; }
+      if ("closeinstall" in d) { closeInstallHelp(); return; }
       if (d.siderange) {
         filt.range = d.siderange;
         lsSet("filt", filt);
@@ -1274,12 +1457,7 @@
       if (d.range) { filt.range = d.range; filtersChanged(); return; }
       if ("closesheet" in d) { closeSheet(d.closesheet === "apply"); return; }
       if ("refresh" in d) { closeMenu(); loadAll(); toast("Odświeżam dane…"); return; }
-      if ("install" in d) {
-        closeMenu();
-        if (deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; syncChrome(); }); }
-        else toast("Android: menu przeglądarki → „Zainstaluj aplikację”. iPhone: Udostępnij → „Do ekranu początkowego”.");
-        return;
-      }
+      if ("install" in d) { requestInstall(); return; }
       if (d.srcall) { enabled = d.srcall === "1" ? SOURCES.map((s) => s.id) : []; lsSet("sources", enabled); rebuild(); scheduleRender(); return; }
       if ("clearpast" in d) { const t0 = todayISO(); for (const [id, s] of Object.entries(favs)) if ((s.last || s.end || s.date) < t0) delete favs[id]; lsSet("favs", favs); renderBase(); }
     });
@@ -1287,11 +1465,20 @@
       if (e.key === "Escape") {
         if (moreMenu && !moreMenu.hidden) { closeMenu(); e.preventDefault(); return; }
         const a = $("#aboutDlg"); if (a && a.open) { a.close(); e.preventDefault(); return; }
+        const inst = $("#installDlg"); if (inst && inst.open) { inst.close(); e.preventDefault(); return; }
         if (route.detail) goBack();
       }
     });
     window.addEventListener("hashchange", onRoute);
-    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; if (route.base === "ustawienia") renderBase(); });
+    const installDlg = $("#installDlg");
+    if (installDlg) installDlg.addEventListener("click", (e) => { if (e.target.id === "installDlg") closeInstallHelp(); });
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; syncInstallUI(); if (route.base === "ustawienia") renderBase(); });
+    window.addEventListener("appinstalled", () => { deferredInstall = null; syncInstallUI(); toast("Aplikacja jest na ekranie głównym."); });
+    if (window.matchMedia) {
+      ["standalone", "fullscreen", "minimal-ui"].forEach((m) => {
+        try { window.matchMedia(`(display-mode: ${m})`).addEventListener("change", syncInstallUI); } catch (err) { /* starsze przeglądarki */ }
+      });
+    }
   }
   function toggleSource(id, on) {
     enabled = on ? uniq([...enabled, id]) : enabled.filter((x) => x !== id);
@@ -1312,7 +1499,7 @@
   }
 
   // do testów
-  window.__CNZ = { store, SOURCES, filt, get all() { return all; }, get city() { return city; }, byId: (id) => byId.get(id), icsFor };
+  window.__CNZ = { store, SOURCES, filt, get all() { return all; }, get city() { return city; }, byId: (id) => byId.get(id), icsFor, installKind, installHelp, isStandalone, openInstallHelp };
 
   document.body.insertAdjacentHTML("afterbegin", svgDefs());
   history.replaceState({ cnz: 0 }, "");

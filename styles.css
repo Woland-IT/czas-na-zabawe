@@ -361,3 +361,11 @@ body[data-view="miasto"] .tnav { display: none !important; }
   .chipblock + .chipblock { margin-top: 0; }
   #activeBar { grid-column: 1 / -1; }
 }
+
+.install-dlg { max-width: 460px; width: min(460px, calc(100% - 24px)); max-height: 88vh; overflow: auto; }
+.install-dlg ol { margin: 8px 0 0; padding-left: 1.3em; color: #4b5068; }
+.install-dlg li { margin: 0 0 8px; font-size: .95rem; }
+.install-dlg .hint { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 12px; padding: 10px 12px; font-size: .88rem; margin: 12px 0 4px; }
+.install-dlg kbd { display: inline-block; padding: 0 6px; border-radius: 6px; background: #eef1ff; color: var(--indigo); font: 650 .9em inherit; }
+body.standalone [data-install],
+body.standalone #menuInstall { display: none !important; }
