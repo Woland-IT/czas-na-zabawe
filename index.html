@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Czas na zabawę – wydarzenia, koncerty, teatr, kino i wystawy</title>
+  <meta name="description" content="Wszystkie wydarzenia w jednym miejscu: koncerty, teatr, wystawy, galerie, kino, premiery filmów i gier. Warszawa, Wrocław, Kraków i inne miasta.">
+  <meta name="theme-color" content="#6d28d9">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Czas na zabawę">
+  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <div class="brand">
+        <img src="icons/icon-192.png" alt="" width="36" height="36">
+        <div>
+          <h1>Czas na zabawę</h1>
+          <p class="sub">Koncerty, teatr, wystawy, kino i premiery w jednym miejscu</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="installBtn" class="btn small" hidden>Zainstaluj</button>
+        <button id="refreshBtn" class="icon-btn" title="Odśwież dane" aria-label="Odśwież dane">&#x21bb;</button>
+      </div>
+    </div>
+    <div class="wrap">
+      <label class="search">
+        <span class="sr">Szukaj</span>
+        <input id="q" type="search" placeholder="Szukaj po tytule lub miejscu…" autocomplete="off" enterkeyhint="search">
+      </label>
+      <div class="chips" id="dateChips" role="group" aria-label="Zakres dat">
+        <button data-range="today">Dziś</button>
+        <button data-range="weekend">Ten weekend</button>
+        <button data-range="week">7 dni</button>
+        <button data-range="all">Wszystkie</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="filters">
+      <div class="row">
+        <label class="sel"><span>Kategoria</span><select id="cat"></select></label>
+        <label class="sel"><span>Miasto</span><select id="city"></select></label>
+      </div>
+      <div class="row toggles">
+        <label class="tog" id="freeWrap"><input type="checkbox" id="free"> <span>Za darmo</span></label>
+        <label class="tog" id="kidsWrap"><input type="checkbox" id="kids"> <span>Dla dzieci</span></label>
+        <button id="resetBtn" class="link-btn" type="button">Wyczyść filtry</button>
+      </div>
+      <p class="hint" id="flagHint"></p>
+      <details class="sources" id="sourcesBox">
+        <summary>Źródła danych <span id="srcSummary"></span></summary>
+        <div class="src-actions">
+          <button type="button" class="link-btn" id="srcAll">Zaznacz wszystkie</button>
+          <button type="button" class="link-btn" id="srcNone">Odznacz wszystkie</button>
+        </div>
+        <ul id="srcList"></ul>
+      </details>
+    </section>
+
+    <div id="notice" class="notice" hidden></div>
+    <p class="count" id="count" aria-live="polite">Ładuję dane…</p>
+    <div id="list" class="list"></div>
+    <div class="more-wrap"><button id="moreBtn" class="btn" hidden>Pokaż więcej</button></div>
+
+    <footer>
+      <p>Dane pobierane na żywo z otwartych baz WolandIT na GitHubie: koncerty, teatry, wydarzenia Warszawy i Wrocławia, wystawy w muzeach i galeriach, repertuar kin, premiery filmów i gier. Te bazy odświeżają się automatycznie. Godziny i ceny mogą się zmienić – przed wyjściem sprawdź stronę organizatora.</p>
+      <p class="promo">Strona stworzona przez <a href="https://linktr.ee/czas" target="_blank" rel="noopener">WolandIT</a> • <a href="https://po1.pl" target="_blank" rel="noopener">po1.pl</a> • strony internetowe i branding</p>
+      <p class="promo">Aplikacja Sagitta – oficjalna aplikacja klubu KMF Sagitta: kalendarz fantasy, książka dnia i spotkania → <a href="https://play.google.com/store/apps/details?id=pl.kmfsagitta.sagitta_fandom_new" target="_blank" rel="noopener">Google Play</a></p>
+    </footer>
+  </main>
+
+  <dialog id="detail" aria-labelledby="dTitle">
+    <div class="sheet">
+      <button class="close" id="dClose" aria-label="Zamknij">&times;</button>
+      <div id="dBody"></div>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
