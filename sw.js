@@ -1,5 +1,5 @@
 /* Service worker „Czas na zabawę”: powłoka aplikacji z cache, dane network-first z zapasem w cache. */
-const VERSION = "cnz-v1";
+const VERSION = "cnz-v2";
 const SHELL_CACHE = `${VERSION}-shell`;
 const DATA_CACHE = "cnz-data"; // wspólny między wersjami, żeby offline działał po aktualizacji
 const SHELL = [

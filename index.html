@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Czas na zabawę – wydarzenia, koncerty, teatr, kino i wystawy</title>
-  <meta name="description" content="Wszystkie wydarzenia w jednym miejscu: koncerty, teatr, wystawy, galerie, kino, premiery filmów i gier. Warszawa, Wrocław, Kraków i inne miasta.">
-  <meta name="theme-color" content="#6d28d9">
+  <meta name="description" content="Wydarzenia w Twoim mieście w jednym miejscu: koncerty, teatr, wystawy, galerie, kino, premiery filmów i gier.">
+  <meta name="theme-color" content="#f6f7fb">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -14,75 +14,39 @@
   <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-  <header class="top">
-    <div class="wrap top-row">
-      <div class="brand">
-        <img src="icons/icon-192.png" alt="" width="36" height="36">
-        <div>
-          <h1>Czas na zabawę</h1>
-          <p class="sub">Koncerty, teatr, wystawy, kino i premiery w jednym miejscu</p>
-        </div>
-      </div>
-      <div class="top-actions">
-        <button id="installBtn" class="btn small" hidden>Zainstaluj</button>
-        <button id="refreshBtn" class="icon-btn" title="Odśwież dane" aria-label="Odśwież dane">&#x21bb;</button>
-      </div>
-    </div>
-    <div class="wrap">
-      <label class="search">
+<body data-view="start">
+  <header id="appHeader" class="apphead"></header>
+
+  <div class="stick" id="stick">
+    <div class="sbar">
+      <label class="searchbox">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></svg>
         <span class="sr">Szukaj</span>
-        <input id="q" type="search" placeholder="Szukaj po tytule lub miejscu…" autocomplete="off" enterkeyhint="search">
+        <input id="q" type="search" placeholder="Szukaj wydarzeń, artystów, miejsc…" autocomplete="off" enterkeyhint="search">
+        <button id="qClear" class="qclear" type="button" aria-label="Wyczyść" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </label>
-      <div class="chips" id="dateChips" role="group" aria-label="Zakres dat">
-        <button data-range="today">Dziś</button>
-        <button data-range="weekend">Ten weekend</button>
-        <button data-range="week">7 dni</button>
-        <button data-range="all">Wszystkie</button>
-      </div>
     </div>
-  </header>
-
-  <main class="wrap">
-    <section class="filters">
-      <div class="row">
-        <label class="sel"><span>Kategoria</span><select id="cat"></select></label>
-        <label class="sel"><span>Miasto</span><select id="city"></select></label>
-      </div>
-      <div class="row toggles">
-        <label class="tog" id="freeWrap"><input type="checkbox" id="free"> <span>Za darmo</span></label>
-        <label class="tog" id="kidsWrap"><input type="checkbox" id="kids"> <span>Dla dzieci</span></label>
-        <button id="resetBtn" class="link-btn" type="button">Wyczyść filtry</button>
-      </div>
-      <p class="hint" id="flagHint"></p>
-      <details class="sources" id="sourcesBox">
-        <summary>Źródła danych <span id="srcSummary"></span></summary>
-        <div class="src-actions">
-          <button type="button" class="link-btn" id="srcAll">Zaznacz wszystkie</button>
-          <button type="button" class="link-btn" id="srcNone">Odznacz wszystkie</button>
-        </div>
-        <ul id="srcList"></ul>
-      </details>
-    </section>
-
-    <div id="notice" class="notice" hidden></div>
-    <p class="count" id="count" aria-live="polite">Ładuję dane…</p>
-    <div id="list" class="list"></div>
-    <div class="more-wrap"><button id="moreBtn" class="btn" hidden>Pokaż więcej</button></div>
-
-    <footer>
-      <p>Dane pobierane na żywo z otwartych baz WolandIT na GitHubie: koncerty, teatry, wydarzenia Warszawy i Wrocławia, wystawy w muzeach i galeriach, repertuar kin, premiery filmów i gier. Te bazy odświeżają się automatycznie. Godziny i ceny mogą się zmienić – przed wyjściem sprawdź stronę organizatora.</p>
-      <p class="promo">Strona stworzona przez <a href="https://linktr.ee/czas" target="_blank" rel="noopener">WolandIT</a> • <a href="https://po1.pl" target="_blank" rel="noopener">po1.pl</a> • strony internetowe i branding</p>
-      <p class="promo">Aplikacja Sagitta – oficjalna aplikacja klubu KMF Sagitta: kalendarz fantasy, książka dnia i spotkania → <a href="https://play.google.com/store/apps/details?id=pl.kmfsagitta.sagitta_fandom_new" target="_blank" rel="noopener">Google Play</a></p>
-    </footer>
-  </main>
-
-  <dialog id="detail" aria-labelledby="dTitle">
-    <div class="sheet">
-      <button class="close" id="dClose" aria-label="Zamknij">&times;</button>
-      <div id="dBody"></div>
+    <div class="chiprow">
+      <nav class="chips" id="chips" aria-label="Szybkie filtry"></nav>
+      <button id="filterBtn" class="filterbtn" type="button" aria-label="Filtry">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+      </button>
     </div>
-  </dialog>
+  </div>
+
+  <main id="view" class="view"></main>
+
+  <div id="detail" class="detail" hidden role="dialog" aria-modal="true" aria-labelledby="dTitle"></div>
+
+  <nav class="bnav" aria-label="Nawigacja">
+    <a href="#start" data-nav="start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V13h6v9"/></svg><span>Start</span></a>
+    <a href="#szukaj" data-nav="szukaj"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></svg><span>Szukaj</span></a>
+    <a href="#ulubione" data-nav="ulubione"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg><span>Ulubione</span><b id="favBadge" class="badge" hidden>0</b></a>
+    <a href="#ustawienia" data-nav="ustawienia"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg><span>Źródła</span></a>
+  </nav>
+
+  <dialog id="sheet" class="sheet" aria-label="Filtry"><div id="sheetBody"></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>
