@@ -630,7 +630,7 @@
   function cardList(it, c) {
     const u = cui(it.cat);
     return `<article class="ecard" style="--cat:${u.ink};--tint:${u.tint}">
-      <a class="ecard-a" href="#e/${esc(it.id)}">
+      <a class="ecard-a" href="${it.jwId ? `#t/${esc(it.jwId)}` : `#e/${esc(it.id)}`}">
         <div class="thumb">${thumbHTML(it, "thumb")}</div>
         <div class="ebody">
           <h3 class="etitle"><span class="cbadge">${icon(u.icon)}</span><span><span class="cpre">${esc(u.short)}:</span> ${esc(it.title)}</span></h3>
@@ -644,7 +644,7 @@
   function cardTile(it, c) {
     const u = cui(it.cat);
     return `<article class="tcard" style="--cat:${u.ink};--tint:${u.tint}">
-      <a class="tcard-a" href="#e/${esc(it.id)}">
+      <a class="tcard-a" href="${it.jwId ? `#t/${esc(it.jwId)}` : `#e/${esc(it.id)}`}">
         <div class="tthumb">${thumbHTML(it, "thumb")}<span class="cbadge on">${icon(u.icon)}</span></div>
         <div class="tbody">
           <div class="cpre">${esc(u.short)}${it.free === true ? ' <span class="tg tg-green mini">Darmowe</span>' : ""}</div>
@@ -724,8 +724,9 @@
     if (lab) lab.textContent = city ? cityName(effCity()) : "Wybierz miasto";
     const qi = $("#q");
     if (qi) {
-      qi.placeholder = route.base === "gry" ? "Szukaj gier…" : route.base === "kino" ? "Szukaj premier kinowych…" : route.base === "streaming" ? "Szukaj w nowościach streamingowych…" : "Szukaj wydarzeń, artystów, miejsc…";
+      qi.placeholder = route.base === "gry" ? "Szukaj gier…" : route.base === "kino" ? "Szukaj premier kinowych…" : "Szukaj wydarzeń, artystów, miejsc…";
     }
+    syncJwHint();
     const btn = $("#cityBtn");
     if (btn) btn.setAttribute("aria-label", city ? `Miasto: ${cityName(effCity())}. Zmień miasto` : "Wybierz miasto");
     const nonDef = Object.keys(F_DEF).some((k) => filt[k] !== F_DEF[k]) || enabled.length !== SOURCES.length;
@@ -980,7 +981,315 @@
   function catalogChip(on, attrs, label) {
     return `<button type="button" class="chip${on ? " on" : ""}" ${attrs}>${esc(label)}</button>`;
   }
-  function renderCatalog(kind) {
+  /* =====================================================================
+     KATALOG „GDZIE OBEJRZEĆ?” – leniwe wyszukiwanie w całym indeksie
+     ===================================================================== */
+  const JW_RAW = `${RAW}gdzie-obejrzec/main/`;
+  const JW_SITE = `${PAGES}gdzie-obejrzec/`;
+  const JW_MODES = [
+    { types: [0], title: "W abonamencie" },
+    { types: [1, 2], title: "Za darmo (także z reklamami)" },
+    { types: [3], title: "Do wypożyczenia" },
+    { types: [4], title: "Do kupienia" },
+  ];
+  const JW = {
+    status: "idle", items: [], providers: [], byId: new Map(), chunks: 128,
+    updated: "", error: "", fromCache: false, promise: null, timings: null,
+    chunkCache: {}, metaPromise: null, meta: null,
+  };
+  let jwQ = "";
+  let jwLimit = 50;
+
+  function jwYmdToIso(n) {
+    if (!n || n < 10000101) return "";
+    const y = Math.floor(n / 10000), m = Math.floor((n % 10000) / 100), d = n % 100;
+    return `${y}-${pad(m)}-${pad(d)}`;
+  }
+  function unpackJw(a, chunks) {
+    const title = a[1] || "", orig = a[2] || "";
+    return {
+      id: (a[4] ? "ts" : "tm") + a[0],
+      num: a[0], title, orig, year: a[3] || 0, type: a[4] ? 1 : 0,
+      poster: a[5] || 0, imdb: a[6], dateNum: a[7] || 0, date: jwYmdToIso(a[7]),
+      chunk: a[0] % chunks, offers: a[8] || [],
+      n: norm(title + " " + orig), nt: norm(title), no: norm(orig),
+    };
+  }
+  async function fetchJwJson(path, ms) {
+    let lastErr = "", data = null, fromCache = false, text = "", tNet = 0, tParse = 0;
+    for (const base of [JW_RAW, JW_SITE]) {
+      try {
+        const t0 = performance.now();
+        const r = await fetchWithTimeout(base + path, ms || 25000);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        text = await r.text();
+        tNet = performance.now() - t0;
+        const t1 = performance.now();
+        data = JSON.parse(text);
+        tParse = performance.now() - t1;
+        fromCache = r.headers.get("X-CNZ-Cache") === "1";
+        break;
+      } catch (e) { lastErr = e.name === "AbortError" ? "przekroczony czas" : (e.message || String(e)); }
+    }
+    if (!data && "caches" in window) {
+      try {
+        const r = (await caches.match(JW_RAW + path)) || (await caches.match(JW_SITE + path));
+        if (r) {
+          const t1 = performance.now();
+          text = await r.text();
+          data = JSON.parse(text);
+          tParse = performance.now() - t1;
+          fromCache = true;
+        }
+      } catch (e) { /* brak cache */ }
+    }
+    if (!data) throw new Error(lastErr || "brak danych");
+    return { data, fromCache, bytes: text.length, netMs: tNet, parseMs: tParse };
+  }
+  function loadJwMeta() {
+    if (JW.meta) return Promise.resolve(JW.meta);
+    if (JW.metaPromise) return JW.metaPromise;
+    JW.metaPromise = fetchJwJson("data/providers.json", 10000).then(({ data }) => {
+      JW.meta = data;
+      if (data.chunks) JW.chunks = data.chunks;
+      if (data.providers && data.providers.length) JW.providers = data.providers;
+      return data;
+    }).catch((e) => { JW.metaPromise = null; throw e; });
+    return JW.metaPromise;
+  }
+  function loadJwIndex() {
+    if (JW.status === "ok" || JW.status === "cache") return Promise.resolve(JW);
+    if (JW.promise) return JW.promise;
+    JW.status = "load";
+    paintJwStatus();
+    const t0 = performance.now();
+    JW.promise = fetchJwJson("data/index.json", 45000).then(({ data, fromCache, bytes, netMs, parseMs }) => {
+      const tU0 = performance.now();
+      const chunks = data.chunks || 128;
+      JW.chunks = chunks;
+      JW.providers = data.providers || JW.providers;
+      JW.updated = data.updated || "";
+      JW.items = (data.items || []).map((a, i) => { const it = unpackJw(a, chunks); it.rank = i; return it; });
+      JW.byId = new Map(JW.items.map((it) => [it.id, it]));
+      JW.fromCache = fromCache;
+      JW.status = fromCache ? "cache" : "ok";
+      const unpackMs = performance.now() - tU0;
+      JW.timings = {
+        netMs: Math.round(netMs), parseMs: Math.round(parseMs), unpackMs: Math.round(unpackMs),
+        totalMs: Math.round(performance.now() - t0), bytes, count: JW.items.length, fromCache,
+      };
+      paintJwStatus();
+      return JW;
+    }).catch((e) => {
+      JW.status = "err";
+      JW.error = e.message || String(e);
+      JW.promise = null;
+      paintJwStatus();
+      throw e;
+    });
+    return JW.promise;
+  }
+  function ensureJwIndex() {
+    return loadJwIndex().then(() => { renderJwResults(); return JW; }).catch(() => { renderJwResults(); });
+  }
+  function jwMatchesFilters(it) {
+    if (tabFilt.streamKind === "film" && it.type) return false;
+    if (tabFilt.streamKind === "serial" && !it.type) return false;
+    if (tabFilt.streamProv) {
+      const ix = JW.providers.findIndex((p) => p.id === tabFilt.streamProv);
+      if (ix < 0) return false;
+      return it.offers.some((o) => (o >> 3) === ix);
+    }
+    return true;
+  }
+  function searchJw(q, limit) {
+    const toks = norm(q).split(" ").filter(Boolean);
+    if (!toks.length || !JW.items.length) return [];
+    const joined = toks.join(" ");
+    const res = [];
+    for (let i = 0; i < JW.items.length; i++) {
+      const it = JW.items[i];
+      if (!jwMatchesFilters(it)) continue;
+      let score = 0, ok = true;
+      for (let k = 0; k < toks.length; k++) {
+        const t = toks[k]; let s = 0;
+        if (it.nt === joined) s = 100;
+        else if (it.nt.indexOf(t) === 0) s = 60;
+        else if (it.n.indexOf(" " + t) >= 0 || it.n.indexOf(t) === 0) s = 40;
+        else if (t.length >= 3 && it.n.indexOf(t) >= 0) s = 10;
+        else { ok = false; break; }
+        score += s;
+      }
+      if (ok) res.push([score, it]);
+    }
+    res.sort((a, b) => b[0] - a[0] || a[1].rank - b[1].rank);
+    return limit ? res.slice(0, limit).map((r) => r[1]) : res.map((r) => r[1]);
+  }
+  function jwItemToEvent(it) {
+    const names = [], seen = new Set();
+    (it.offers || []).forEach((o) => {
+      const packed = typeof o === "number";
+      const name = packed ? ((JW.providers[o >> 3] || {}).name) : o.name;
+      if (name && !seen.has(name)) { seen.add(name); names.push(name); }
+    });
+    const iso = it.date || (it.year ? `${it.year}-01-01` : "");
+    return {
+      id: "jw" + it.id, jwId: it.id, title: it.title, orig: it.orig,
+      date: iso || todayISO(), end: "", time: "", approx: !it.date, label: it.date ? "" : (it.year ? String(it.year) : ""),
+      venue: names.slice(0, 3).join(", ") || "Streaming", city: "", cat: "streaming", national: true,
+      tags: [it.type ? "serial" : "film", ...names.slice(0, 3)],
+      url: `${JW_SITE}#t/${encodeURIComponent(it.id)}`,
+      origin: "JustWatch", poster: it.poster || 0, imdb: it.imdb, kind: it.type ? "serial" : "film",
+      offers: names.map((n) => ({ name: n })), src: "streaming", seed: hash(it.id), last: iso || todayISO(),
+    };
+  }
+  function getItem(id) {
+    if (!id) return null;
+    if (byId.has(id)) return byId.get(id);
+    if (favs[id]) return favs[id];
+    if (id.startsWith("jw") && JW.byId.has(id.slice(2))) return jwItemToEvent(JW.byId.get(id.slice(2)));
+    return null;
+  }
+  function loadJwChunk(n) {
+    if (JW.chunkCache[n]) return JW.chunkCache[n];
+    const path = "data/d/" + String(n).padStart(3, "0") + ".json";
+    JW.chunkCache[n] = fetchJwJson(path, 20000).then(({ data }) => data).catch((e) => { delete JW.chunkCache[n]; throw e; });
+    return JW.chunkCache[n];
+  }
+  function chunkIndexFor(jwId) {
+    const num = parseInt(String(jwId).replace(/^[a-z]+/i, ""), 10);
+    return Number.isFinite(num) ? num % (JW.chunks || 128) : 0;
+  }
+  function jwOffersHTML(detailOffers, providers) {
+    const provs = providers || JW.providers || [];
+    if (!detailOffers || !detailOffers.length) return `<p class="empty">Brak ofert online w Polsce.</p>`;
+    let html = "";
+    JW_MODES.forEach((g) => {
+      const list = detailOffers.filter((o) => g.types.indexOf(o[1]) >= 0);
+      if (!list.length) return;
+      html += `<h4 class="jw-h">${esc(g.title)}</h4><div class="jw-list">` + list.map((o) => {
+        const name = (provs[o[0]] || {}).name || "Serwis";
+        const price = o[2] != null ? `${Number(o[2]).toFixed(2).replace(".", ",")} zł` : (o[1] === 2 ? "z reklamami" : "");
+        const inner = `<span class="jw-name"><span class="b t${o[1]}">${esc(name)}</span></span><span class="jw-pr">${esc(price)}${o[3] ? ' <span class="go">Otwórz ↗</span>' : ""}</span>`;
+        return o[3] ? `<a class="jw-off" target="_blank" rel="noopener noreferrer" href="${esc(o[3])}">${inner}</a>` : `<div class="jw-off">${inner}</div>`;
+      }).join("") + "</div>";
+    });
+    return html || `<p class="empty">Brak ofert online w Polsce.</p>`;
+  }
+  function findJwSource(id) {
+    if (JW.byId.has(id)) return jwItemToEvent(JW.byId.get(id));
+    const fromNews = ((store.streaming && store.streaming.items) || []).find((x) => x.jwId === id);
+    return fromNews || null;
+  }
+  function paintJwStatus() {
+    const box = $("#jwStatus");
+    if (!box) return;
+    if (JW.status === "load") {
+      box.hidden = false;
+      box.innerHTML = `<span class="jw-spin" aria-hidden="true"></span> Wczytuję katalog filmów i seriali (ok. 2 MB – pobieram tylko raz)…`;
+    } else if (JW.status === "err") {
+      box.hidden = false;
+      box.innerHTML = `Nie udało się wczytać katalogu${JW.error ? ` (${esc(JW.error)})` : ""}. <button type="button" class="linkbtn" data-jwretry>Spróbuj ponownie</button>`;
+    } else if (JW.status === "ok" || JW.status === "cache") {
+      const n = JW.items.length.toLocaleString("pl-PL");
+      box.hidden = !jwQ.trim();
+      box.innerHTML = JW.fromCache ? `Katalog z pamięci urządzenia • ${n} tytułów.` : `${n} tytułów w katalogu.`;
+    } else box.hidden = true;
+  }
+  function renderJwResults() {
+    const out = $("#jwOut");
+    const news = $("#jwNews");
+    const sugg = $("#jwSugg");
+    paintJwStatus();
+    if (!out) return;
+    const qv = jwQ.trim();
+    if (!qv || JW.status === "idle" || JW.status === "load") {
+      if (sugg) { sugg.hidden = true; sugg.innerHTML = ""; }
+      if (news) news.hidden = false;
+      out.hidden = true;
+      out.innerHTML = "";
+      return;
+    }
+    if (news) news.hidden = true;
+    out.hidden = false;
+    if (JW.status === "err") { out.innerHTML = ""; return; }
+    const allHits = searchJw(qv, 0);
+    const hits = allHits.slice(0, jwLimit);
+    const c = ctx();
+    let html = `<p class="count">Wyniki dla „${esc(qv)}”: <strong>${allHits.length.toLocaleString("pl-PL")}</strong></p>`;
+    if (!hits.length) html += `<p class="empty">Nic nie znaleziono w katalogu. Spróbuj innego tytułu albo wyczyść filtry. Katalog ma najpopularniejsze tytuły – bardzo niszowego filmu może w nim nie być.</p>`;
+    else {
+      html += `<div class="vlist">${hits.map((it) => cardList(jwItemToEvent(it), c)).join("")}</div>`;
+      if (allHits.length > hits.length) html += `<button class="morebtn" type="button" data-jwmore>Pokaż więcej (${(allHits.length - hits.length).toLocaleString("pl-PL")})</button>`;
+    }
+    out.innerHTML = html;
+    if (sugg && document.activeElement && document.activeElement.id === "jwQ") {
+      const top = allHits.slice(0, 8);
+      sugg.innerHTML = top.map((it) => `<li role="option" data-jwsugg="${esc(it.id)}"><b>${esc(it.title)}</b> <small>${esc([it.year || "", it.type ? "serial" : "film"].filter(Boolean).join(" • "))}</small></li>`).join("");
+      sugg.hidden = !top.length;
+    } else if (sugg) sugg.hidden = true;
+  }
+  async function renderJwDetail(id) {
+    const el = $("#detail");
+    el.dataset.id = id;
+    let ev = findJwSource(id);
+    if (!ev) {
+      el.innerHTML = `<div class="dmiss"><button class="iconbtn" type="button" data-back aria-label="Wstecz">${icon("back")}</button><p>Wczytuję tytuł…</p></div>`;
+      try { await loadJwIndex(); ev = findJwSource(id); } catch (e) { /* poniżej komunikat */ }
+    }
+    if (!ev) {
+      el.innerHTML = `<div class="dmiss"><button class="iconbtn" type="button" data-back>${icon("back")}</button><h2>Nie znaleziono tytułu</h2><p>Może go nie być w katalogu najpopularniejszych pozycji.</p><a class="btn2" href="#streaming">Wróć do streamingu</a></div>`;
+      return;
+    }
+    ev = Object.assign({}, ev, { jwId: id, cat: "streaming" });
+    el.innerHTML = detailHTML(ev);
+    enrichJwDetail(el, ev);
+  }
+  async function enrichJwDetail(el, ev) {
+    const box = el.querySelector("#jwOffersBox");
+    if (!box || !ev.jwId) return;
+    box.innerHTML = `<p class="jw-load"><span class="jw-spin" aria-hidden="true"></span> Wczytuję oferty i ceny…</p>`;
+    try {
+      await loadJwMeta();
+      const ch = await loadJwChunk(chunkIndexFor(ev.jwId));
+      const d = ch[ev.jwId] || {};
+      let html = "";
+      if (d.desc) html += `<p class="jw-desc">${esc(d.desc)}</p>`;
+      const extra = [];
+      if (d.age) extra.push("od lat " + d.age);
+      if (d.runtime) extra.push(d.runtime + " min");
+      if (d.seasons) extra.push(d.seasons + (d.seasons === 1 ? " sezon" : d.seasons < 5 ? " sezony" : " sezonów"));
+      if (d.genres && d.genres.length) extra.push(d.genres.join(", "));
+      if (extra.length) html += `<p class="jw-meta">${esc(extra.join(" • "))}</p>`;
+      html += jwOffersHTML(d.offers, JW.providers);
+      const ext = [];
+      if (d.path) ext.push(`<a href="https://www.justwatch.com${esc(d.path)}" target="_blank" rel="noopener">JustWatch ↗</a>`);
+      if (d.imdbId) ext.push(`<a href="https://www.imdb.com/title/${esc(d.imdbId)}/" target="_blank" rel="noopener">IMDb ↗</a>`);
+      ext.push(`<a href="${JW_SITE}#t/${encodeURIComponent(ev.jwId)}" target="_blank" rel="noopener">Otwórz w „Gdzie obejrzeć?” ↗</a>`);
+      html += `<p class="jw-ext">${ext.join(" • ")}</p>`;
+      box.innerHTML = html;
+    } catch (e) {
+      box.innerHTML = `<p class="empty">Nie udało się wczytać ofert. <a href="${JW_SITE}#t/${encodeURIComponent(ev.jwId)}" target="_blank" rel="noopener">Otwórz w „Gdzie obejrzeć?”</a></p>`;
+    }
+  }
+  function syncJwHint() {
+    const el = $("#jwHint");
+    if (!el) return;
+    const term = ($("#q") && $("#q").value ? $("#q").value : q).trim();
+    const show = term.length >= 2 && !["streaming", "miasto"].includes(route.base) && !route.detail && !route.title;
+    el.hidden = !show;
+    const btn = el.querySelector("[data-jwsearch]");
+    if (btn) btn.textContent = `Szukaj „${term}” w streamingu`;
+  }
+  function goJwSearch(term) {
+    jwQ = String(term || "").trim();
+    jwLimit = 50;
+    if (route.base === "streaming") { const inp = $("#jwQ"); if (inp) inp.value = jwQ; ensureJwIndex(); }
+    else location.hash = "#streaming";
+  }
+
+
+    function renderCatalog(kind) {
     const c = ctx();
     const meta = {
       gry: { title: "Premiery gier", lead: "Nadchodzące i niedawne premiery na PC, konsolach i urządzeniach mobilnych.", icon: "gamepad", src: "gry" },
@@ -1025,13 +1334,36 @@
     const sub = loading && !items.length ? "Wczytuję…" : `${items.length.toLocaleString("pl-PL")} ${plural(items.length, "tytuł", "tytuły", "tytułów")}`;
     const srcNote = kind === "streaming" ? `<p class="ssub">Źródło: JustWatch • <a href="${PAGES}gdzie-obejrzec/" target="_blank" rel="noopener">Gdzie obejrzeć?</a></p>` :
       (kind === "kino" ? `<p class="ssub">Źródło: Filmweb • <a href="${PAGES}gdzie-obejrzec/" target="_blank" rel="noopener">Sprawdź, gdzie obejrzeć online</a></p>` : "");
+    const jwBox = kind === "streaming" ? `
+      <div class="jw-search">
+        <label class="searchbox jw-box">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></svg>
+          <span class="sr">Gdzie obejrzeć</span>
+          <input id="jwQ" type="search" placeholder="Gdzie obejrzeć? Wpisz tytuł" value="${esc(jwQ)}" autocomplete="off" enterkeyhint="search" aria-autocomplete="list" aria-controls="jwSugg">
+          <button id="jwClear" class="qclear" type="button" aria-label="Wyczyść" ${jwQ ? "" : "hidden"}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </label>
+        <ul id="jwSugg" class="jw-sugg" hidden role="listbox"></ul>
+        <p id="jwStatus" class="jw-status" hidden></p>
+      </div>` : "";
+    const keepJwFocus = kind === "streaming" && document.activeElement && document.activeElement.id === "jwQ";
+    const caret = keepJwFocus ? document.activeElement.selectionStart : null;
     view().innerHTML = `
-      <div class="vhead"><div><h2>${icon(meta.icon, "sic")}${esc(meta.title)}</h2><p>${esc(meta.lead)}</p>${srcNote}<p class="vcount">${esc(sub)}</p></div></div>
+      <div class="vhead"><div><h2>${icon(meta.icon, "sic")}${esc(meta.title)}</h2><p>${esc(meta.lead)}</p>${srcNote}<p class="vcount">${kind === "streaming" && jwQ.trim() ? "" : esc(sub)}</p></div></div>
+      ${jwBox}
       <div class="tab-filters">${chips}</div>
       ${noticeHTML()}
+      <div id="jwOut" class="jw-out" hidden></div>
+      <div id="jwNews">${kind === "streaming" ? "<h3 class=\"dayh\">Nowości w serwisach</h3>" : ""}
       <div class="vlist">${g.html || empty}</div>
       ${more}
+      </div>
       ${footerHTML()}`;
+    if (kind === "streaming") {
+      const inp = $("#jwQ");
+      if (inp && keepJwFocus) { inp.focus(); if (caret != null) try { inp.setSelectionRange(caret, caret); } catch (e) { /* */ } }
+      if (jwQ.trim()) ensureJwIndex();
+      else paintJwStatus();
+    }
   }
 
   function renderHome() {
@@ -1190,7 +1522,7 @@
     let desc = it.desc ? esc(it.desc) : "";
     if (it.extra && it.extra.length) desc += (desc ? "<br>" : "") + it.extra.map(([k, v]) => `${esc(k)}: ${v}`).join("<br>");
     if (!desc) desc = it.cat === "gry" ? `Premiera gry${it.tags[0] ? ` (${esc(it.tags[0])})` : ""}. Szczegóły, zwiastuny i ceny znajdziesz w źródle.` :
-      it.cat === "streaming" ? "Oferty w polskich serwisach streamingowych (abonament lub za darmo) z ostatnich miesięcy. Pełną listę cen i linki znajdziesz w wyszukiwarce „Gdzie obejrzeć?”." :
+      it.cat === "streaming" ? "Oferty w polskich serwisach (abonament, wypożyczenie, zakup albo za darmo) wczytują się poniżej." :
       `Pełny opis, ceny i godziny otwarcia znajdziesz na stronie organizatora${it.origin ? ` (źródło: ${esc(it.origin)})` : ""}.`;
     rows.push(`<div class="drow"><span class="tile">${icon("text")}</span><div><b>Opis wydarzenia</b><p>${desc}</p></div></div>`);
     let times = "";
@@ -1205,10 +1537,10 @@
     const goUrl = it.cat === "streaming" && it.jwId ? `${PAGES}gdzie-obejrzec/#t/${encodeURIComponent(it.jwId)}` : (it.cat === "film" ? `${PAGES}gdzie-obejrzec/` : "");
     let cta;
     if (it.times && it.times.length > 1) cta = `<a class="cta" href="${esc(it.url)}" target="_blank" rel="noopener">${icon("ticket")}Repertuar i bilety</a>`;
-    else if (it.cat === "streaming" && goUrl) cta = `<a class="cta" href="${esc(goUrl)}" target="_blank" rel="noopener">${icon("play")}Gdzie obejrzeć online</a>`;
-    else if (it.url) cta = `<a class="cta" href="${esc(it.url)}" target="_blank" rel="noopener">${icon(ticket ? "ticket" : "ext")}${ticket ? "Kup bilet" : "Przejdź do źródła"}</a>`;
+    else if (it.url && it.cat !== "streaming") cta = `<a class="cta" href="${esc(it.url)}" target="_blank" rel="noopener">${icon(ticket ? "ticket" : "ext")}${ticket ? "Kup bilet" : "Przejdź do źródła"}</a>`;
     else cta = "";
     if (goUrl && it.cat === "film") cta += `<a class="cta ghost" href="${esc(goUrl)}" target="_blank" rel="noopener">${icon("play")}Gdzie obejrzeć online</a>`;
+    const jwBox = it.jwId ? `<div id="jwOffersBox" class="jw-box"></div>` : "";
     const chips = [`<span class="dchip" style="background:${u.tint};color:${u.ink}">${icon(u.icon)}${esc((CATS[it.cat] || CATS.inne).name)}</span>`];
     if (it.free === true) chips.push(`<span class="dchip tg-green">${icon("gift")}Darmowe</span>`);
     if (it.kids === true) chips.push(`<span class="dchip tg-yellow">${icon("smile")}Dla dzieci</span>`);
@@ -1226,6 +1558,7 @@
           <button class="arow" type="button" data-share="${esc(it.id)}"><span class="tile">${icon("share")}</span><span>Udostępnij</span>${icon("chev")}</button>
           ${showMap ? `<a class="arow" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQ)}" target="_blank" rel="noopener"><span class="tile">${icon("map")}</span><span>Pokaż na mapie</span>${icon("chev")}</a>` : ""}
         </div>
+        ${jwBox}
         ${cta}
         <h3 class="dsub">Kategoria</h3><div class="dchips">${chips.join("")}</div>
         <p class="dsrc">${icon("info")}<span>Źródło: ${esc(it.origin || "")}${src.site ? ` · baza <a href="${esc(src.site)}" target="_blank" rel="noopener">${esc(src.label)}</a>` : ""}</span></p>
@@ -1233,9 +1566,11 @@
   }
   function renderDetail(id) {
     const el = $("#detail");
-    const it = byId.get(id) || favs[id];
-    if (it) el.innerHTML = detailHTML(it);
-    else if (isLoading()) el.innerHTML = `<div class="dmiss"><button class="iconbtn" type="button" data-back>${icon("back")}</button><p>Wczytuję wydarzenie…</p></div>`;
+    const it = getItem(id);
+    if (it) {
+      el.innerHTML = detailHTML(it);
+      if (it.jwId) enrichJwDetail(el, it);
+    } else if (isLoading()) el.innerHTML = `<div class="dmiss"><button class="iconbtn" type="button" data-back>${icon("back")}</button><p>Wczytuję wydarzenie…</p></div>`;
     else el.innerHTML = `<div class="dmiss"><button class="iconbtn" type="button" data-back>${icon("back")}</button><h2>Nie znaleziono wydarzenia</h2><p>Mogło się już odbyć albo zniknąć z bazy.</p><a class="btn2" href="#start">Przejdź do strony głównej</a></div>`;
     el.dataset.id = id;
   }
@@ -1276,7 +1611,7 @@
   }
   async function shareIt(it) {
     const base = location.href.split("#")[0];
-    const url = it ? `${base}#e/${it.id}` : base;
+    const url = it ? `${base}${it.jwId ? "#t/" + it.jwId : "#e/" + it.id}` : base;
     const title = it ? it.title : "Czas na zabawę";
     const text = it ? `${it.title} – ${whenText(it)}${placeText(it) ? ", " + placeText(it) : ""}` : "Koncerty, teatr, wystawy i kino w jednym miejscu";
     if (navigator.share) {
@@ -1294,10 +1629,10 @@
 
   /* ---------- ulubione ---------- */
   function toggleFav(id) {
-    const it = byId.get(id) || favs[id];
+    const it = getItem(id);
     if (!it) return;
     if (favs[id]) delete favs[id];
-    else favs[id] = { id, title: it.title, date: it.date, end: it.end, last: it.last, time: it.time, venue: it.venue, address: it.address, city: it.city, locality: it.locality, district: it.district, cat: it.cat, url: it.url, src: it.src, origin: it.origin, approx: it.approx, label: it.label, permanent: it.permanent, tags: it.tags, free: it.free, kids: it.kids };
+    else favs[id] = { id, title: it.title, date: it.date, end: it.end, last: it.last, time: it.time, venue: it.venue, address: it.address, city: it.city, locality: it.locality, district: it.district, cat: it.cat, url: it.url, src: it.src, origin: it.origin, approx: it.approx, label: it.label, permanent: it.permanent, tags: it.tags, free: it.free, kids: it.kids, jwId: it.jwId, poster: it.poster, kind: it.kind, offers: it.offers };
     lsSet("favs", favs);
     const on = !!favs[id];
     document.querySelectorAll(`[data-fav="${CSS.escape(id)}"]`).forEach((b) => { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", on ? "Usuń z ulubionych" : "Dodaj do ulubionych"); });
@@ -1472,6 +1807,7 @@
   function parseHash() {
     const h = decodeURIComponent(location.hash.replace(/^#/, ""));
     if (h.startsWith("e/")) return { detail: h.slice(2) };
+    if (h.startsWith("t/")) return { title: h.slice(2) };
     const [b, arg] = h.split("/");
     if (b === "lista" && LIST_REDIRECT[arg]) return { redirect: LIST_REDIRECT[arg] };
     return { base: BASES.includes(b) ? b : "start", arg: arg || "" };
@@ -1499,17 +1835,20 @@
     const r = parseHash();
     if (r.redirect) { replaceHash(r.redirect); return; }
     const det = $("#detail");
-    if (r.detail) {
-      route.detail = r.detail;
-      route.prevBase = route.base;
-      renderDetail(r.detail);
+    if (r.detail || r.title) {
+      route.detail = r.detail || r.title;
+      route.title = r.title || null;
+      route.prevBase = route.base || (r.title ? "streaming" : "start");
+      if (r.title) renderJwDetail(r.title);
+      else renderDetail(r.detail);
       det.hidden = false; det.scrollTop = 0;
       document.body.classList.add("noscroll");
-      if (!baseKey) { baseKey = "start/"; renderBase(); }
+      if (!baseKey) { baseKey = r.title ? "streaming/" : "start/"; if (r.title) route.base = "streaming"; renderBase(); }
       updateNav();
       return;
     }
     route.detail = null;
+    route.title = null;
     if (!det.hidden) { det.hidden = true; det.innerHTML = ""; document.body.classList.remove("noscroll"); }
     if (!city && !["miasto", "gry", "kino", "streaming"].includes(r.base)) { replaceHash("#miasto"); return; }
     const key = `${r.base}/${r.arg}`;
@@ -1537,7 +1876,7 @@
       const y = window.scrollY;
       if (baseKey) renderBase();
       window.scrollTo(0, y);
-      if (route.detail) { const det = $("#detail"); const st = det.scrollTop; renderDetail(route.detail); det.scrollTop = st; }
+      if (route.detail) { const det = $("#detail"); const st = det.scrollTop; if (route.title) renderJwDetail(route.title); else renderDetail(route.detail); det.scrollTop = st; }
       if ($("#sheet").open) renderSheet();
     });
   }
@@ -1554,14 +1893,36 @@
       qt = setTimeout(() => {
         q = e.target.value.trim();
         delete listShown.szukaj;
-        const local = ["gry", "kino", "streaming"].includes(route.base);
+        syncJwHint();
+        const local = ["gry", "kino"].includes(route.base);
         if (local) renderBase();
+        else if (route.base === "streaming") { /* osobne pole #jwQ */ }
         else if (route.base !== "szukaj" || route.detail) location.hash = "#szukaj";
         else renderBase();
       }, 220);
     });
     $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
-    $("#qClear").addEventListener("click", () => { $("#q").value = ""; q = ""; syncClear(); if (["szukaj", "gry", "kino", "streaming"].includes(route.base)) renderBase(); $("#q").focus(); });
+    $("#qClear").addEventListener("click", () => { $("#q").value = ""; q = ""; syncClear(); syncJwHint(); if (["szukaj", "gry", "kino"].includes(route.base)) renderBase(); $("#q").focus(); });
+    let jwQt = 0;
+    document.addEventListener("focusin", (e) => { if (e.target && e.target.id === "jwQ") ensureJwIndex(); });
+    document.addEventListener("input", (e) => {
+      if (!e.target || e.target.id !== "jwQ") return;
+      const clr = $("#jwClear");
+      if (clr) clr.hidden = !e.target.value;
+      clearTimeout(jwQt);
+      jwQt = setTimeout(() => { jwQ = e.target.value.trim(); jwLimit = 50; if (JW.status === "idle" || JW.status === "err") ensureJwIndex(); else renderJwResults(); }, 180);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (!e.target || e.target.id !== "jwQ") return;
+      if (e.key === "Enter") { e.preventDefault(); const first = $("#jwSugg [data-jwsugg]"); if (first) location.hash = "#t/" + first.getAttribute("data-jwsugg"); e.target.blur(); const s = $("#jwSugg"); if (s) s.hidden = true; }
+      if (e.key === "Escape") { const s = $("#jwSugg"); if (s) s.hidden = true; }
+    });
+    document.addEventListener("click", (e) => {
+      if (e.target && e.target.closest && e.target.closest("#jwClear")) {
+        e.preventDefault(); jwQ = ""; jwLimit = 50; const inp = $("#jwQ"); if (inp) inp.value = ""; const clr = $("#jwClear"); if (clr) clr.hidden = true; renderJwResults(); return;
+      }
+      if (!e.target.closest || !e.target.closest(".jw-search")) { const s = $("#jwSugg"); if (s) s.hidden = true; }
+    });
     $("#filterBtn").addEventListener("click", openSheet);
     const moreBtn = $("#moreBtn"), moreMenu = $("#moreMenu");
     if (moreBtn && moreMenu) {
@@ -1603,7 +1964,7 @@
       if (t.dataset && t.dataset.src && !t.closest("#sheet")) toggleSource(t.dataset.src, t.checked);
     });
     document.addEventListener("click", (e) => {
-      const t = e.target.closest("[data-fav],[data-back],[data-share],[data-ics],[data-more],[data-city],[data-clear],[data-range],[data-closesheet],[data-refresh],[data-install],[data-srcall],[data-clearpast],[data-go],[data-openfilters],[data-about],[data-closeabout],[data-closeinstall],[data-siderange],[data-tabf]");
+      const t = e.target.closest("[data-fav],[data-back],[data-share],[data-ics],[data-more],[data-city],[data-clear],[data-range],[data-closesheet],[data-refresh],[data-install],[data-srcall],[data-clearpast],[data-go],[data-openfilters],[data-about],[data-closeabout],[data-closeinstall],[data-siderange],[data-tabf],[data-jwsearch],[data-jwretry],[data-jwmore],[data-jwsugg]");
       if (!t) return;
       const d = t.dataset;
       if (d.go) { closeMenu(); if (d.go === "miasto" || d.go === "ustawienia" || d.go === "start") { location.hash = "#" + d.go; } return; }
@@ -1621,6 +1982,10 @@
         }
         return;
       }
+      if ("jwsearch" in d) { e.preventDefault(); goJwSearch(($("#q") && $("#q").value) || q); return; }
+      if ("jwretry" in d) { e.preventDefault(); JW.promise = null; JW.status = "idle"; ensureJwIndex(); return; }
+      if ("jwmore" in d) { e.preventDefault(); jwLimit += 50; renderJwResults(); return; }
+      if ("jwsugg" in d) { e.preventDefault(); location.hash = "#t/" + d.jwsugg; return; }
       if (d.siderange) {
         filt.range = d.siderange;
         lsSet("filt", filt);
@@ -1629,8 +1994,8 @@
       }
       if (d.fav) { e.preventDefault(); e.stopPropagation(); toggleFav(d.fav); if (route.base === "ulubione" && !route.detail) renderBase(); return; }
       if ("back" in d) { e.preventDefault(); goBack(); return; }
-      if (d.share) { shareIt(d.share === "app" ? null : (byId.get(d.share) || favs[d.share])); return; }
-      if (d.ics) { const it = byId.get(d.ics) || favs[d.ics]; if (it) downloadIcs(it); return; }
+      if (d.share) { shareIt(d.share === "app" ? null : getItem(d.share)); return; }
+      if (d.ics) { const it = getItem(d.ics); if (it) downloadIcs(it); return; }
       if (d.more) { listShown[d.more] = (listShown[d.more] || PAGE) + PAGE; const y = window.scrollY; renderBase(); window.scrollTo(0, y); return; }
       if (d.city) {
         const first = !city;
@@ -1691,7 +2056,7 @@
   }
 
   // do testów
-  window.__CNZ = { store, SOURCES, filt, tabFilt, get all() { return all; }, get city() { return city; }, byId: (id) => byId.get(id), icsFor, installKind, installHelp, isStandalone, openInstallHelp, catalogPool, passCatalog };
+  window.__CNZ = { store, SOURCES, filt, tabFilt, JW, get all() { return all; }, get city() { return city; }, byId: (id) => byId.get(id), icsFor, installKind, installHelp, isStandalone, openInstallHelp, catalogPool, passCatalog, loadJwIndex, searchJw, get timings() { return JW.timings; } };
 
   document.body.insertAdjacentHTML("afterbegin", svgDefs());
   history.replaceState({ cnz: 0 }, "");

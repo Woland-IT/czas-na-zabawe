@@ -1,5 +1,5 @@
 /* Service worker „Czas na zabawę”: powłoka aplikacji z cache, dane network-first z zapasem w cache. */
-const VERSION = "cnz-v6";
+const VERSION = "cnz-v7";
 const SHELL_CACHE = `${VERSION}-shell`;
 const DATA_CACHE = "cnz-data"; // wspólny między wersjami, żeby offline działał po aktualizacji
 const SHELL = [
@@ -58,10 +58,28 @@ async function staleWhileRevalidate(request) {
   return new Response("", { status: 504 });
 }
 
+function isJwCatalog(url) {
+  const okHost = url.hostname === "raw.githubusercontent.com" || url.hostname === "woland-it.github.io";
+  return okHost && url.pathname.includes("/gdzie-obejrzec/") && /\.json$/.test(url.pathname);
+}
+async function staleWhileRevalidateData(request) {
+  const cache = await caches.open(DATA_CACHE);
+  const hit = await cache.match(request.url);
+  const net = fetch(request).then((res) => {
+    if (res.ok) cache.put(request.url, res.clone());
+    return res;
+  }).catch(() => null);
+  if (hit) return hit;
+  const res = await net;
+  if (res) return res;
+  throw new Error("offline");
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (isJwCatalog(url)) { event.respondWith(staleWhileRevalidateData(req)); return; }
   if (isData(url)) { event.respondWith(networkFirst(req)); return; }
   if (url.origin === self.location.origin && url.pathname.startsWith(new URL(self.registration.scope).pathname)) {
     event.respondWith(staleWhileRevalidate(req));
