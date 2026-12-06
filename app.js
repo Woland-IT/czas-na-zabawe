@@ -16,6 +16,7 @@
     wystawa: { name: "Wystawy", color: "#0891b2" },
     kino: { name: "Kino – seanse", color: "#ea580c" },
     film: { name: "Premiery filmów i seriali", color: "#dc2626" },
+    streaming: { name: "Nowości w streamingu", color: "#0f766e" },
     gry: { name: "Premiery gier", color: "#2563eb" },
     spotkania: { name: "Spotkania i warsztaty", color: "#059669" },
     festiwal: { name: "Festiwale", color: "#c026d3" },
@@ -200,8 +201,8 @@
           if (e.year) extra.push(["Rok", esc(e.year)]);
           return {
             title: e.title, ...p, time: "", venue: e.channel === "vod" ? (e.provider_name || "Streaming") : "Premiera kinowa",
-            city: "", cat: "film", tags: [e.channel === "vod" ? "streaming" : "w kinach", e.type === "serial" ? "serial" : "", ...(e.genres || []).slice(0, 3)],
-            url: e.url, origin: "Filmweb", extra, channel: e.channel,
+            city: "", cat: "film", national: true, tags: [e.channel === "vod" ? "streaming" : "w kinach", e.type === "serial" ? "serial" : "", ...(e.genres || []).slice(0, 3)],
+            url: e.url, origin: "Filmweb", extra, channel: e.channel, kind: e.type === "serial" ? "serial" : "film",
           };
         });
       },
@@ -212,9 +213,34 @@
         return (d.games || []).map((e) => {
           const p = periodRange(e.date, e.date_precision) || {};
           return {
-            title: e.title, ...p, time: "", venue: (e.platforms || []).join(", ") || "Gra", city: "", cat: "gry",
+            title: e.title, ...p, time: "", venue: (e.platforms || []).join(", ") || "Gra", city: "", cat: "gry", national: true,
+            platforms: e.platforms || [],
             tags: [e.genre, e.early_access ? "wczesny dostęp" : "", e.estimated ? "data szacunkowa" : ""],
             url: e.url, origin: e.source === "gry-online" ? "GRYOnline.pl" : (e.source === "wikipedia" ? "Wikipedia" : e.source),
+          };
+        });
+      },
+    },
+    {
+      id: "streaming", label: "Nowości w streamingu", hint: "Netflix, Max, Disney+, Prime i inne", repo: "gdzie-obejrzec", path: "data/new.json",
+      adapt(d) {
+        const MODE = { sub: "abonament", free: "za darmo", ads: "z reklamami", rent: "wypożyczenie", buy: "zakup" };
+        return (d.items || []).map((e) => {
+          const offers = e.offers || [];
+          const names = offers.map((o) => o.name).filter(Boolean);
+          const extra = [];
+          if (e.orig && e.orig !== e.title) extra.push(["Tytuł oryginalny", esc(e.orig)]);
+          if (e.year) extra.push(["Rok", esc(e.year)]);
+          if (e.imdb) extra.push(["IMDb", esc(String(e.imdb))]);
+          if (offers.length) extra.push(["Gdzie obejrzeć", offers.map((o) => `${esc(o.name)} (${MODE[o.mode] || o.mode})`).join(", ")]);
+          return {
+            title: e.title, date: e.date, end: "", time: "", approx: false,
+            venue: names.slice(0, 3).join(", ") || "Streaming", city: "", cat: "streaming", national: true,
+            tags: [e.type === "serial" ? "serial" : "film", ...names.slice(0, 3)],
+            url: `${PAGES}gdzie-obejrzec/#t/${encodeURIComponent(e.id)}`,
+            origin: "JustWatch", extra, poster: e.poster || 0, jwId: e.id,
+            offers, kind: e.type === "serial" ? "serial" : "film",
+            imdb: e.imdb, orig: e.orig || "",
           };
         });
       },
@@ -238,6 +264,10 @@
   const store = {}; // id -> {status, items, updated, error}
   let enabled = lsGet("sources", null);
   if (!Array.isArray(enabled)) enabled = SOURCES.map((s) => s.id);
+  else {
+    const prev = SOURCES.filter((s) => s.id !== "streaming").map((s) => s.id);
+    if (!enabled.includes("streaming") && prev.every((id) => enabled.includes(id))) enabled = enabled.concat("streaming");
+  }
   enabled = enabled.filter((id) => SRC[id]);
   let all = [];
   let byId = new Map();
@@ -305,7 +335,7 @@
       used.add(id);
       o.id = id;
       o.seed = h;
-      o.search = norm([o.title, o.venue, o.address, o.locality, o.city, o.district, o.tags.join(" ")].join(" "));
+      o.search = norm([o.title, o.orig, o.venue, o.address, o.locality, o.city, o.district, o.tags.join(" "), (o.platforms || []).join(" "), (o.offers || []).map((x) => x.name).join(" ")].join(" "));
       const t = norm(o.title).replace(/[^a-z0-9]/g, "");
       o.dedup = o.end ? `${t}|~${o.end}|${norm(o.city)}` : `${t}|${o.date}|${o.time}|${norm(o.city)}`;
       out.push(o);
@@ -354,6 +384,7 @@
     map: '<path d="M9 4 3 6.5v14L9 18l6 2.5 6-2.5v-14L15 6.5z"/><path d="M9 4v14M15 6.5v14"/>',
     ext: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 11v2M13 17v2"/>',
+    play: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="m10 9 6 3-6 3z"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
@@ -382,6 +413,7 @@
     wystawa: { short: "Wystawa", icon: "frame", tint: "#dcf7f3", ink: "#0f766e", pal: [["#0891b2", "#14b8a6"], ["#0e7490", "#6366f1"], ["#0d9488", "#84cc16"]] },
     kino: { short: "Kino", icon: "film", tint: "#ffe6ea", ink: "#be123c", pal: [["#e11d48", "#f97316"], ["#be185d", "#7c3aed"], ["#dc2626", "#f59e0b"]] },
     film: { short: "Premiera", icon: "clapper", tint: "#fde8f3", ink: "#be185d", pal: [["#db2777", "#f43f5e"], ["#9d174d", "#ec4899"], ["#c026d3", "#fb7185"]] },
+    streaming: { short: "Online", icon: "play", tint: "#dcf7f3", ink: "#0f766e", pal: [["#0f766e", "#06b6d4"], ["#0e7490", "#14b8a6"], ["#115e59", "#6366f1"]] },
     gry: { short: "Gra", icon: "gamepad", tint: "#e0ecff", ink: "#1d4ed8", pal: [["#2563eb", "#06b6d4"], ["#1d4ed8", "#7c3aed"], ["#0284c7", "#22c55e"]] },
     spotkania: { short: "Spotkanie", icon: "users", tint: "#dcf8ea", ink: "#047857", pal: [["#059669", "#10b981"], ["#047857", "#0ea5e9"], ["#16a34a", "#65a30d"]] },
     festiwal: { short: "Festiwal", icon: "flag", tint: "#fbe8ff", ink: "#a21caf", pal: [["#c026d3", "#f59e0b"], ["#a21caf", "#6366f1"], ["#d946ef", "#f43f5e"]] },
@@ -436,6 +468,8 @@
   let city = lsGet("city", null);
   const F_DEF = { range: "all", cat: "", free: false, kids: false, district: "" };
   const filt = Object.assign({}, F_DEF, lsGet("filt", {}));
+  const tabFilt = Object.assign({ gryPlat: "", gryMonth: "", kinoRange: "all", streamKind: "all", streamProv: "" }, lsGet("tabFilt", {}));
+  const saveTabFilt = () => lsSet("tabFilt", tabFilt);
   let favs = lsGet("favs", {});
   let q = "";
   const listShown = {};
@@ -463,7 +497,11 @@
     return { t, tomorrow: addDays(t, 1), we: weekendRange(t), cut: nowCut(60), cutKino: nowCut(10) };
   }
   const effCity = () => city || ALL;
-  function inScope(it) { const c = effCity(); return c === ALL || !it.city || it.city === c; }
+  function inScope(it, opts) {
+    if (it.national && !(opts && opts.national)) return false;
+    const c = effCity();
+    return c === ALL || it.national || !it.city || it.city === c;
+  }
   function passGlobal(it, full) {
     if (filt.free && it.free !== true) return false;
     if (filt.kids && it.kids !== true) return false;
@@ -483,7 +521,7 @@
     if (it.times && it.times.length) return it.times.some((x) => !x.time || x.time >= c.cutKino);
     return !it.time || it.time >= c.cut;
   }
-  const NO_DAY = ["film", "gry"];
+  const NO_DAY = ["film", "gry", "streaming"];
 
   const SECTIONS = [
     { id: "dzis", title: "Dziś", icon: "calendar", layout: "list", n: 4, mix: true,
@@ -500,9 +538,6 @@
     { id: "darmowe", title: "Za darmo", icon: "gift", pred: (it, c) => it.free === true && upcoming(it, c) },
     { id: "spotkania", title: "Spotkania i warsztaty", short: "Spotkania", icon: "users", cats: ["spotkania"] },
     { id: "inne", title: "Festiwale, targi i plener", short: "Festiwale i targi", icon: "flag", cats: ["festiwal", "targi", "sport", "inne"] },
-    { id: "filmy", title: "Premiery w kinach", short: "Premiery filmów", icon: "clapper", national: true, pred: (it, c) => it.cat === "film" && it.channel !== "vod" && upcoming(it, c) },
-    { id: "vod", title: "Nowości w streamingu", short: "Streaming", icon: "film", national: true, pred: (it, c) => it.cat === "film" && it.channel === "vod" && upcoming(it, c) },
-    { id: "gry", title: "Premiery gier", icon: "gamepad", national: true, cats: ["gry"] },
     { id: "wszystkie", title: "Wszystkie wydarzenia", icon: "sparkle", home: false, pred: (it, c) => upcoming(it, c) },
   ];
   SECTIONS.forEach((s) => { if (!s.pred) s.pred = (it, c) => s.cats.includes(it.cat) && upcoming(it, c); });
@@ -582,11 +617,21 @@
     if (t.length < 2) t.push(`<span class="tg" style="background:${u.tint};color:${u.ink}">${esc((CATS[it.cat] || CATS.inne).name)}</span>`);
     return `<div class="tags">${t.slice(0, max || 3).join("")}</div>`;
   }
+  function posterUrl(it, w) {
+    if (!it.poster) return "";
+    if (typeof it.poster === "string" && /^https?:/.test(it.poster)) return it.poster;
+    return `https://images.justwatch.com/poster/${it.poster}/s${w || 166}/p.webp`;
+  }
+  function thumbHTML(it, kind) {
+    const src = posterUrl(it, kind === "hero" ? 592 : 166);
+    if (src) return `<img class="art posterimg" alt="" loading="lazy" decoding="async" src="${esc(src)}">`;
+    return art(it.cat, it.seed || 0, kind);
+  }
   function cardList(it, c) {
     const u = cui(it.cat);
     return `<article class="ecard" style="--cat:${u.ink};--tint:${u.tint}">
       <a class="ecard-a" href="#e/${esc(it.id)}">
-        <div class="thumb">${art(it.cat, it.seed, "thumb")}</div>
+        <div class="thumb">${thumbHTML(it, "thumb")}</div>
         <div class="ebody">
           <h3 class="etitle"><span class="cbadge">${icon(u.icon)}</span><span><span class="cpre">${esc(u.short)}:</span> ${esc(it.title)}</span></h3>
           <div class="erow">${icon("calendar")}<span>${esc(whenText(it, c))}</span></div>
@@ -600,7 +645,7 @@
     const u = cui(it.cat);
     return `<article class="tcard" style="--cat:${u.ink};--tint:${u.tint}">
       <a class="tcard-a" href="#e/${esc(it.id)}">
-        <div class="tthumb">${art(it.cat, it.seed, "thumb")}<span class="cbadge on">${icon(u.icon)}</span></div>
+        <div class="tthumb">${thumbHTML(it, "thumb")}<span class="cbadge on">${icon(u.icon)}</span></div>
         <div class="tbody">
           <div class="cpre">${esc(u.short)}${it.free === true ? ' <span class="tg tg-green mini">Darmowe</span>' : ""}</div>
           <h3>${esc(it.title)}</h3>
@@ -677,6 +722,10 @@
   function syncChrome() {
     const lab = $("#cityLabel");
     if (lab) lab.textContent = city ? cityName(effCity()) : "Wybierz miasto";
+    const qi = $("#q");
+    if (qi) {
+      qi.placeholder = route.base === "gry" ? "Szukaj gier…" : route.base === "kino" ? "Szukaj premier kinowych…" : route.base === "streaming" ? "Szukaj w nowościach streamingowych…" : "Szukaj wydarzeń, artystów, miejsc…";
+    }
     const btn = $("#cityBtn");
     if (btn) btn.setAttribute("aria-label", city ? `Miasto: ${cityName(effCity())}. Zmień miasto` : "Wybierz miasto");
     const nonDef = Object.keys(F_DEF).some((k) => filt[k] !== F_DEF[k]) || enabled.length !== SOURCES.length;
@@ -886,6 +935,105 @@
     openInstallHelp();
   }
 
+
+  const PLAT_GROUPS = [
+    { id: "pc", label: "PC", match: ["PC"] },
+    { id: "ps", label: "PlayStation", match: ["PS4", "PS5"] },
+    { id: "xbox", label: "Xbox", match: ["XONE", "XSX"] },
+    { id: "switch", label: "Switch", match: ["Switch", "Switch 2"] },
+    { id: "mobile", label: "Mobile", match: ["Android", "iOS"] },
+    { id: "mac", label: "macOS", match: ["macOS"] },
+  ];
+  function platGroup(name) {
+    return (PLAT_GROUPS.find((g) => g.match.includes(name)) || {}).id || "";
+  }
+  function ymOf(isoDate) { return (isoDate || "").slice(0, 7); }
+  function monthLabel(ym) {
+    const [y, m] = ym.split("-").map(Number);
+    return `${MONTHS_NOM[m - 1]} ${y}`;
+  }
+  function catalogPool(kind) {
+    if (kind === "gry") return all.filter((it) => it.src === "gry" || it.cat === "gry");
+    if (kind === "kino") return all.filter((it) => it.src === "filmy" && it.channel !== "vod");
+    return all.filter((it) => it.src === "streaming" || it.cat === "streaming");
+  }
+  function passCatalog(it, kind, c) {
+    if (kind === "gry") {
+      if (tabFilt.gryPlat) {
+        const g = PLAT_GROUPS.find((x) => x.id === tabFilt.gryPlat);
+        if (!g || !(it.platforms || []).some((p) => g.match.includes(p))) return false;
+      }
+      if (tabFilt.gryMonth && ymOf(it.date) !== tabFilt.gryMonth) return false;
+      return true;
+    }
+    if (kind === "kino") {
+      const r = tabFilt.kinoRange || "all";
+      if (r === "week") { const a = addDays(c.t, -7), b = addDays(c.t, 6); return it.date >= a && it.date <= b; }
+      if (r === "month") return ymOf(it.date) === ymOf(c.t) || (it.date >= c.t && it.date <= addDays(c.t, 29));
+      return it.last >= addDays(c.t, -7);
+    }
+    if (tabFilt.streamKind === "film" && it.kind === "serial") return false;
+    if (tabFilt.streamKind === "serial" && it.kind !== "serial") return false;
+    if (tabFilt.streamProv && !(it.offers || []).some((o) => o.id === tabFilt.streamProv)) return false;
+    return true;
+  }
+  function catalogChip(on, attrs, label) {
+    return `<button type="button" class="chip${on ? " on" : ""}" ${attrs}>${esc(label)}</button>`;
+  }
+  function renderCatalog(kind) {
+    const c = ctx();
+    const meta = {
+      gry: { title: "Premiery gier", lead: "Nadchodzące i niedawne premiery na PC, konsolach i urządzeniach mobilnych.", icon: "gamepad", src: "gry" },
+      kino: { title: "Premiery kinowe", lead: "Nowe filmy w polskich kinach. Oferty online sprawdzisz też w „Gdzie obejrzeć?”.", icon: "clapper", src: "filmy" },
+      streaming: { title: "Nowości w streamingu", lead: "Tytuły, które w ostatnich miesiącach pojawiły się w abonamencie lub za darmo w polskich serwisach.", icon: "play", src: "streaming" },
+    }[kind];
+    const src = SRC[meta.src] || {};
+    const st = store[meta.src] || {};
+    let items = catalogPool(kind).filter((it) => passCatalog(it, kind, c));
+    if (q) {
+      const words = norm(q).split(" ").filter(Boolean);
+      items = items.filter((it) => words.every((w) => it.search.includes(w)));
+    }
+    items = sortItems(items, null, c);
+    const key = kind;
+    const shown = listShown[key] || PAGE;
+    let chips = "";
+    if (kind === "gry") {
+      const plats = PLAT_GROUPS.filter((g) => catalogPool(kind).some((it) => (it.platforms || []).some((p) => g.match.includes(p))));
+      const months = [...new Set(catalogPool(kind).map((it) => ymOf(it.date)).filter(Boolean))].sort();
+      chips = `<div class="chipblock"><span class="chip-lbl">Platforma</span><nav class="chips">${catalogChip(!tabFilt.gryPlat, 'data-tabf="gryPlat" data-v=""', "Wszystkie")}${plats.map((g) => catalogChip(tabFilt.gryPlat === g.id, `data-tabf="gryPlat" data-v="${g.id}"`, g.label)).join("")}</nav></div>
+        <div class="chipblock"><span class="chip-lbl">Miesiąc</span><nav class="chips">${catalogChip(!tabFilt.gryMonth, 'data-tabf="gryMonth" data-v=""', "Wszystkie")}${months.map((m) => catalogChip(tabFilt.gryMonth === m, `data-tabf="gryMonth" data-v="${m}"`, monthLabel(m))).join("")}</nav></div>`;
+    } else if (kind === "kino") {
+      chips = `<div class="chipblock"><span class="chip-lbl">Kiedy</span><nav class="chips">${[
+        ["all", "Wszystkie"], ["week", "Ten tydzień"], ["month", "Ten miesiąc"],
+      ].map(([id, lab]) => catalogChip(tabFilt.kinoRange === id, `data-tabf="kinoRange" data-v="${id}"`, lab)).join("")}</nav></div>`;
+    } else {
+      const provs = (st.items && store.streaming && (store.streaming.items[0] && true) ? null : null);
+      const seen = new Map();
+      for (const it of catalogPool(kind)) for (const o of (it.offers || [])) if (!seen.has(o.id)) seen.set(o.id, o.name);
+      const provList = [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1], "pl"));
+      chips = `<div class="chipblock"><span class="chip-lbl">Typ</span><nav class="chips">${[
+        ["all", "Wszystko"], ["film", "Filmy"], ["serial", "Seriale"],
+      ].map(([id, lab]) => catalogChip(tabFilt.streamKind === id, `data-tabf="streamKind" data-v="${id}"`, lab)).join("")}</nav></div>
+        <div class="chipblock"><span class="chip-lbl">Serwis</span><nav class="chips">${catalogChip(!tabFilt.streamProv, 'data-tabf="streamProv" data-v=""', "Wszystkie")}${provList.map(([id, name]) => catalogChip(tabFilt.streamProv === id, `data-tabf="streamProv" data-v="${esc(id)}"`, name)).join("")}</nav></div>`;
+    }
+    const g = groupedList(items, c, shown);
+    const loading = !st.status || st.status === "load";
+    const err = st.status === "err";
+    const more = g.cards < items.length ? `<button class="morebtn" type="button" data-more="${key}">Pokaż więcej (${items.length - g.cards})</button>` : "";
+    const empty = loading ? skeleton(4) : `<div class="empty">${icon("search")}<p>${err ? "Nie udało się wczytać danych. Spróbuj odświeżyć." : (q ? "Nic nie pasuje do wyszukiwania i filtrów." : "Brak tytułów dla wybranych filtrów.")}</p>${err ? `<button class="btn2" type="button" data-refresh>Odśwież dane</button>` : ""}</div>`;
+    const sub = loading && !items.length ? "Wczytuję…" : `${items.length.toLocaleString("pl-PL")} ${plural(items.length, "tytuł", "tytuły", "tytułów")}`;
+    const srcNote = kind === "streaming" ? `<p class="ssub">Źródło: JustWatch • <a href="${PAGES}gdzie-obejrzec/" target="_blank" rel="noopener">Gdzie obejrzeć?</a></p>` :
+      (kind === "kino" ? `<p class="ssub">Źródło: Filmweb • <a href="${PAGES}gdzie-obejrzec/" target="_blank" rel="noopener">Sprawdź, gdzie obejrzeć online</a></p>` : "");
+    view().innerHTML = `
+      <div class="vhead"><div><h2>${icon(meta.icon, "sic")}${esc(meta.title)}</h2><p>${esc(meta.lead)}</p>${srcNote}<p class="vcount">${esc(sub)}</p></div></div>
+      <div class="tab-filters">${chips}</div>
+      ${noticeHTML()}
+      <div class="vlist">${g.html || empty}</div>
+      ${more}
+      ${footerHTML()}`;
+  }
+
   function renderHome() {
     const c = ctx();
     const parts = [noticeHTML()];
@@ -942,12 +1090,18 @@
         const n = sectionItems(s, c, false).length;
         return n ? `<a class="stile" href="#lista/${s.id}"><span class="cbadge big">${icon(s.icon)}</span><b>${esc(s.short || s.title)}</b><small>${n.toLocaleString("pl-PL")}</small></a>` : "";
       }).join("");
-      view().innerHTML = `<div class="vhead"><div><h2>Szukaj</h2><p>Wpisz tytuł, artystę, miejsce lub dzielnicę ${esc(cityLoc(effCity()))}.</p></div></div>
-        <h3 class="dayh">Przeglądaj kategorie</h3><div class="stiles">${tiles || skeleton(2)}</div>${footerHTML()}`;
+      const catTiles = [
+        ["#gry", "gamepad", "Premiery gier", all.filter((it) => it.cat === "gry").length],
+        ["#kino", "clapper", "Premiery kinowe", all.filter((it) => it.cat === "film" && it.channel !== "vod").length],
+        ["#streaming", "play", "Nowości w streamingu", all.filter((it) => it.cat === "streaming").length],
+      ].map(([href, icn, title, n]) => `<a class="stile" href="${href}"><span class="cbadge big">${icon(icn)}</span><b>${esc(title)}</b><small>${n.toLocaleString("pl-PL")}</small></a>`).join("");
+      view().innerHTML = `<div class="vhead"><div><h2>Szukaj</h2><p>Wpisz tytuł, artystę, miejsce lub dzielnicę ${esc(cityLoc(effCity()))}. Szukamy też w premierach gier, kinie i streamingu.</p></div></div>
+        <h3 class="dayh">Premiery i streaming</h3><div class="stiles">${catTiles}</div>
+        <h3 class="dayh">W mieście</h3><div class="stiles">${tiles || skeleton(2)}</div>${footerHTML()}`;
       return;
     }
     const words = norm(q).split(" ");
-    const items = sortItems(all.filter((it) => inScope(it) && passGlobal(it, true) && upcoming(it, c) && words.every((w) => it.search.includes(w))), null, c);
+    const items = sortItems(all.filter((it) => inScope(it, { national: true }) && passGlobal(it, true) && upcoming(it, c) && words.every((w) => it.search.includes(w))), null, c);
     const key = "szukaj";
     const g = groupedList(items, c, listShown[key] || PAGE);
     view().innerHTML = `<div class="vhead"><div><h2>Wyniki dla „${esc(q)}”</h2><p>${esc(nEv(items.length))} · ${esc(cityName(effCity()))}</p></div></div>
@@ -991,7 +1145,7 @@
         <button class="arow" type="button" data-refresh><span class="tile">${icon("refresh")}</span><span>Odśwież dane</span>${icon("chev")}</button>
         ${isStandalone() ? "" : `<button class="arow" type="button" data-install><span class="tile">${icon("download")}</span><span>Zainstaluj aplikację</span>${icon("chev")}</button>`}
       </div>
-      <div class="panel about"><b>O aplikacji</b><p>„Czas na zabawę” łączy bazy WolandIT: wydarzenia Warszawy i Wrocławia, koncerty, teatry, wystawy w muzeach i galeriach, repertuar kin, premiery filmów i gier oraz spotkania KMF Sagitta. Dane odświeżają się automatycznie w repozytoriach na GitHubie.</p></div>
+      <div class="panel about"><b>O aplikacji</b><p>„Czas na zabawę” łączy bazy WolandIT: wydarzenia Warszawy i Wrocławia, koncerty, teatry, wystawy w muzeach i galeriach, repertuar kin oraz osobne zakładki z premierami gier, premierami kinowymi i nowościami w streamingu, a także spotkania KMF Sagitta. Dane odświeżają się automatycznie w repozytoriach na GitHubie.</p></div>
       ${footerHTML()}`;
   }
 
@@ -1029,13 +1183,14 @@
     }
     const rows = [];
     rows.push(`<div class="drow"><span class="tile">${icon("calendar")}</span><div><b>${esc(dateMain)}</b><small>${esc(dateSub)}</small></div></div>`);
-    const placeMain = it.cat === "gry" ? "Platformy" : (it.district ? `Dzielnica ${it.district}` : (it.venue || ""));
+    const placeMain = it.cat === "gry" ? "Platformy" : (it.cat === "streaming" ? "Gdzie obejrzeć" : (it.district ? `Dzielnica ${it.district}` : (it.venue || "")));
     const cityTxt = it.locality && it.locality !== it.city && !String(it.city).startsWith(it.locality) ? `${it.locality}, ${it.city}` : it.city;
-    const placeSub = it.cat === "gry" ? it.venue : [it.district && it.venue !== placeMain ? it.venue : "", it.address, it.address && norm(it.address).includes(norm(it.locality || it.city)) ? "" : cityTxt].filter(Boolean).join(" · ");
-    if (placeMain) rows.push(`<div class="drow"><span class="tile">${icon(it.cat === "gry" ? "gamepad" : "pin")}</span><div><b>${esc(placeMain)}</b>${placeSub ? `<small>${esc(placeSub)}</small>` : ""}</div></div>`);
+    const placeSub = it.cat === "gry" ? it.venue : it.cat === "streaming" ? (it.offers || []).map((o) => o.name).join(" · ") : [it.district && it.venue !== placeMain ? it.venue : "", it.address, it.address && norm(it.address).includes(norm(it.locality || it.city)) ? "" : cityTxt].filter(Boolean).join(" · ");
+    if (placeMain) rows.push(`<div class="drow"><span class="tile">${icon(it.cat === "gry" ? "gamepad" : (it.cat === "streaming" ? "play" : "pin"))}</span><div><b>${esc(placeMain)}</b>${placeSub ? `<small>${esc(placeSub)}</small>` : ""}</div></div>`);
     let desc = it.desc ? esc(it.desc) : "";
     if (it.extra && it.extra.length) desc += (desc ? "<br>" : "") + it.extra.map(([k, v]) => `${esc(k)}: ${v}`).join("<br>");
     if (!desc) desc = it.cat === "gry" ? `Premiera gry${it.tags[0] ? ` (${esc(it.tags[0])})` : ""}. Szczegóły, zwiastuny i ceny znajdziesz w źródle.` :
+      it.cat === "streaming" ? "Oferty w polskich serwisach streamingowych (abonament lub za darmo) z ostatnich miesięcy. Pełną listę cen i linki znajdziesz w wyszukiwarce „Gdzie obejrzeć?”." :
       `Pełny opis, ceny i godziny otwarcia znajdziesz na stronie organizatora${it.origin ? ` (źródło: ${esc(it.origin)})` : ""}.`;
     rows.push(`<div class="drow"><span class="tile">${icon("text")}</span><div><b>Opis wydarzenia</b><p>${desc}</p></div></div>`);
     let times = "";
@@ -1047,14 +1202,18 @@
     const mapQ = [it.venue, it.address, it.locality || it.city].filter(Boolean).join(", ");
     const showMap = it.city && it.venue && !NO_DAY.includes(it.cat);
     const ticket = it.url && TICKET_RE.test(it.url);
-    const cta = it.times && it.times.length > 1
-      ? `<a class="cta" href="${esc(it.url)}" target="_blank" rel="noopener">${icon("ticket")}Repertuar i bilety</a>`
-      : it.url ? `<a class="cta" href="${esc(it.url)}" target="_blank" rel="noopener">${icon(ticket ? "ticket" : "ext")}${ticket ? "Kup bilet" : "Przejdź do źródła"}</a>` : "";
+    const goUrl = it.cat === "streaming" && it.jwId ? `${PAGES}gdzie-obejrzec/#t/${encodeURIComponent(it.jwId)}` : (it.cat === "film" ? `${PAGES}gdzie-obejrzec/` : "");
+    let cta;
+    if (it.times && it.times.length > 1) cta = `<a class="cta" href="${esc(it.url)}" target="_blank" rel="noopener">${icon("ticket")}Repertuar i bilety</a>`;
+    else if (it.cat === "streaming" && goUrl) cta = `<a class="cta" href="${esc(goUrl)}" target="_blank" rel="noopener">${icon("play")}Gdzie obejrzeć online</a>`;
+    else if (it.url) cta = `<a class="cta" href="${esc(it.url)}" target="_blank" rel="noopener">${icon(ticket ? "ticket" : "ext")}${ticket ? "Kup bilet" : "Przejdź do źródła"}</a>`;
+    else cta = "";
+    if (goUrl && it.cat === "film") cta += `<a class="cta ghost" href="${esc(goUrl)}" target="_blank" rel="noopener">${icon("play")}Gdzie obejrzeć online</a>`;
     const chips = [`<span class="dchip" style="background:${u.tint};color:${u.ink}">${icon(u.icon)}${esc((CATS[it.cat] || CATS.inne).name)}</span>`];
     if (it.free === true) chips.push(`<span class="dchip tg-green">${icon("gift")}Darmowe</span>`);
     if (it.kids === true) chips.push(`<span class="dchip tg-yellow">${icon("smile")}Dla dzieci</span>`);
     (it.tags || []).forEach((t) => chips.push(`<span class="dchip tg-blue">${esc(t)}</span>`));
-    return `<div class="hero" style="--cat:${u.ink}">${art(it.cat, it.seed || hash(it.id), "hero")}<div class="shade"></div>
+    return `<div class="hero" style="--cat:${u.ink}">${thumbHTML(it, "hero")}<div class="shade"></div>
         <div class="htop"><button class="rbtn" type="button" data-back aria-label="Wstecz">${icon("back")}</button>
           <span><button class="rbtn" type="button" data-share="${esc(it.id)}" aria-label="Udostępnij">${icon("share")}</button>${favBtn(it, "rbtn")}</span></div>
         <div class="htext"><span class="hcat">${icon(u.icon)}${esc(u.short)}</span><h1 id="dTitle">${esc(it.title)}</h1><p>${esc(whenText(it, c))}</p></div>
@@ -1151,7 +1310,7 @@
      ===================================================================== */
   const DATE_CHIPS = [["", "Wszystko"], ["dzis", "Dziś"], ["weekend", "Weekend"]];
   const CAT_CHIPS = [["koncerty", "Koncerty"], ["teatr", "Teatr"], ["wystawy", "Wystawy"], ["kino", "Kino"],
-    ["dzieci", "Dla dzieci"], ["darmowe", "Za darmo"], ["filmy", "Premiery filmów"], ["gry", "Gry"]];
+    ["dzieci", "Dla dzieci"], ["darmowe", "Za darmo"]];
   function activeSection() { return route.base === "lista" ? route.arg : (route.base === "start" ? "" : null); }
   function revealChip(el) {
     if (!el) return;
@@ -1293,7 +1452,7 @@
 
   function updateNav() {
     const b = route.detail ? (route.prevBase || "start") : route.base;
-    const key = b === "lista" ? "start" : b === "miasto" ? "ustawienia" : b;
+    const key = b === "lista" || b === "miasto" || b === "szukaj" ? "start" : b;
     document.querySelectorAll(".bnav a, .tnav a").forEach((a) => a.classList.toggle("on", a.dataset.nav === key));
     const n = Object.keys(favs).length;
     document.querySelectorAll(".fav-badge").forEach((badge) => { badge.textContent = n; badge.hidden = !n; });
@@ -1302,7 +1461,8 @@
   /* =====================================================================
      ROUTER
      ===================================================================== */
-  const BASES = ["start", "miasto", "szukaj", "ulubione", "ustawienia", "lista"];
+  const BASES = ["start", "miasto", "szukaj", "ulubione", "ustawienia", "lista", "gry", "kino", "streaming"];
+  const LIST_REDIRECT = { gry: "#gry", filmy: "#kino", vod: "#streaming" };
   let route = { base: "start", arg: "" };
   let baseKey = "";
   let histIdx = 0;
@@ -1313,6 +1473,7 @@
     const h = decodeURIComponent(location.hash.replace(/^#/, ""));
     if (h.startsWith("e/")) return { detail: h.slice(2) };
     const [b, arg] = h.split("/");
+    if (b === "lista" && LIST_REDIRECT[arg]) return { redirect: LIST_REDIRECT[arg] };
     return { base: BASES.includes(b) ? b : "start", arg: arg || "" };
   }
   function renderBase() {
@@ -1326,6 +1487,7 @@
     else if (b === "ulubione") renderFavs();
     else if (b === "ustawienia") renderSettings();
     else if (b === "miasto") renderCityPicker();
+    else if (b === "gry" || b === "kino" || b === "streaming") renderCatalog(b);
     renderChips();
     updateNav();
     syncChrome();
@@ -1335,6 +1497,7 @@
     replacing = false;
     histIdx = history.state.cnz;
     const r = parseHash();
+    if (r.redirect) { replaceHash(r.redirect); return; }
     const det = $("#detail");
     if (r.detail) {
       route.detail = r.detail;
@@ -1348,7 +1511,7 @@
     }
     route.detail = null;
     if (!det.hidden) { det.hidden = true; det.innerHTML = ""; document.body.classList.remove("noscroll"); }
-    if (!city && r.base !== "miasto") { replaceHash("#miasto"); return; }
+    if (!city && !["miasto", "gry", "kino", "streaming"].includes(r.base)) { replaceHash("#miasto"); return; }
     const key = `${r.base}/${r.arg}`;
     if (key !== baseKey) {
       if (baseKey) scrollPos[baseKey] = window.scrollY;
@@ -1391,12 +1554,14 @@
       qt = setTimeout(() => {
         q = e.target.value.trim();
         delete listShown.szukaj;
-        if (route.base !== "szukaj" || route.detail) location.hash = "#szukaj";
+        const local = ["gry", "kino", "streaming"].includes(route.base);
+        if (local) renderBase();
+        else if (route.base !== "szukaj" || route.detail) location.hash = "#szukaj";
         else renderBase();
       }, 220);
     });
     $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
-    $("#qClear").addEventListener("click", () => { $("#q").value = ""; q = ""; syncClear(); if (route.base === "szukaj") renderBase(); $("#q").focus(); });
+    $("#qClear").addEventListener("click", () => { $("#q").value = ""; q = ""; syncClear(); if (["szukaj", "gry", "kino", "streaming"].includes(route.base)) renderBase(); $("#q").focus(); });
     $("#filterBtn").addEventListener("click", openSheet);
     const moreBtn = $("#moreBtn"), moreMenu = $("#moreMenu");
     if (moreBtn && moreMenu) {
@@ -1438,7 +1603,7 @@
       if (t.dataset && t.dataset.src && !t.closest("#sheet")) toggleSource(t.dataset.src, t.checked);
     });
     document.addEventListener("click", (e) => {
-      const t = e.target.closest("[data-fav],[data-back],[data-share],[data-ics],[data-more],[data-city],[data-clear],[data-range],[data-closesheet],[data-refresh],[data-install],[data-srcall],[data-clearpast],[data-go],[data-openfilters],[data-about],[data-closeabout],[data-closeinstall],[data-siderange]");
+      const t = e.target.closest("[data-fav],[data-back],[data-share],[data-ics],[data-more],[data-city],[data-clear],[data-range],[data-closesheet],[data-refresh],[data-install],[data-srcall],[data-clearpast],[data-go],[data-openfilters],[data-about],[data-closeabout],[data-closeinstall],[data-siderange],[data-tabf]");
       if (!t) return;
       const d = t.dataset;
       if (d.go) { closeMenu(); if (d.go === "miasto" || d.go === "ustawienia" || d.go === "start") { location.hash = "#" + d.go; } return; }
@@ -1446,6 +1611,16 @@
       if ("about" in d) { closeMenu(); const a = $("#aboutDlg"); if (a && !a.open) a.showModal(); return; }
       if ("closeabout" in d) { const a = $("#aboutDlg"); if (a && a.open) a.close(); return; }
       if ("closeinstall" in d) { closeInstallHelp(); return; }
+      if ("tabf" in d) {
+        const key = d.tabf, val = t.getAttribute("data-v") || "";
+        if (key && key in tabFilt) {
+          tabFilt[key] = val;
+          saveTabFilt();
+          delete listShown[route.base];
+          renderBase();
+        }
+        return;
+      }
       if (d.siderange) {
         filt.range = d.siderange;
         lsSet("filt", filt);
@@ -1516,7 +1691,7 @@
   }
 
   // do testów
-  window.__CNZ = { store, SOURCES, filt, get all() { return all; }, get city() { return city; }, byId: (id) => byId.get(id), icsFor, installKind, installHelp, isStandalone, openInstallHelp };
+  window.__CNZ = { store, SOURCES, filt, tabFilt, get all() { return all; }, get city() { return city; }, byId: (id) => byId.get(id), icsFor, installKind, installHelp, isStandalone, openInstallHelp, catalogPool, passCatalog };
 
   document.body.insertAdjacentHTML("afterbegin", svgDefs());
   history.replaceState({ cnz: 0 }, "");

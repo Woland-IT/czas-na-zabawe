@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Czas na zabawę – wydarzenia, koncerty, teatr, kino i wystawy</title>
-  <meta name="description" content="Wydarzenia w Twoim mieście w jednym miejscu: koncerty, teatr, wystawy, galerie, kino, premiery filmów i gier.">
+  <meta name="description" content="Wydarzenia w Twoim mieście oraz premiery gier, premiery kinowe i nowości w streamingu.">
   <meta name="theme-color" content="#f6f7fb">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -28,10 +28,11 @@
           <svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <nav class="tnav" aria-label="Nawigacja">
-          <a href="#start" data-nav="start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V13h6v9"/></svg><span>Start</span></a>
-          <a href="#szukaj" data-nav="szukaj"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></svg><span>Szukaj</span></a>
+          <a href="#start" data-nav="start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V13h6v9"/></svg><span>Miasto</span></a>
+          <a href="#gry" data-nav="gry"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/></svg><span>Gry</span></a>
+          <a href="#kino" data-nav="kino"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8H4Z"/><path d="m4 11-.88-2.87a2 2 0 0 1 1.33-2.5l11.48-3.5a2 2 0 0 1 2.5 1.32l.87 2.87L4 11Z"/><path d="m6.6 5 3.4 4.2M11.9 3.4l3.4 4.2"/></svg><span>Kino</span></a>
+          <a href="#streaming" data-nav="streaming"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="m10 9 6 3-6 3z"/></svg><span class="nav-s">Stream</span><span class="nav-l">Streaming</span></a>
           <a href="#ulubione" data-nav="ulubione"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg><span>Ulubione</span><b class="fav-badge badge" hidden>0</b></a>
-          <a href="#ustawienia" data-nav="ustawienia"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg><span>Źródła</span></a>
         </nav>
         <div class="hbtns">
           <button class="iconbtn" type="button" data-share="app" aria-label="Udostępnij aplikację"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>
@@ -87,16 +88,17 @@
   <div id="detail" class="detail" hidden role="dialog" aria-modal="true" aria-labelledby="dTitle"></div>
 
   <nav class="bnav" aria-label="Nawigacja">
-    <a href="#start" data-nav="start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V13h6v9"/></svg><span>Start</span></a>
-    <a href="#szukaj" data-nav="szukaj"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></svg><span>Szukaj</span></a>
+    <a href="#start" data-nav="start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V13h6v9"/></svg><span>Miasto</span></a>
+    <a href="#gry" data-nav="gry"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/></svg><span>Gry</span></a>
+    <a href="#kino" data-nav="kino"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8H4Z"/><path d="m4 11-.88-2.87a2 2 0 0 1 1.33-2.5l11.48-3.5a2 2 0 0 1 2.5 1.32l.87 2.87L4 11Z"/><path d="m6.6 5 3.4 4.2M11.9 3.4l3.4 4.2"/></svg><span>Kino</span></a>
+    <a href="#streaming" data-nav="streaming"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="m10 9 6 3-6 3z"/></svg><span class="nav-s">Stream</span><span class="nav-l">Streaming</span></a>
     <a href="#ulubione" data-nav="ulubione"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg><span>Ulubione</span><b class="fav-badge badge" hidden>0</b></a>
-    <a href="#ustawienia" data-nav="ustawienia"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg><span>Źródła</span></a>
   </nav>
 
   <dialog id="sheet" class="sheet" aria-label="Filtry"><div id="sheetBody"></div></dialog>
   <dialog id="aboutDlg" class="about-dlg" aria-labelledby="aboutTitle">
     <div class="shead"><h2 id="aboutTitle">O aplikacji</h2><button class="iconbtn" type="button" data-closeabout aria-label="Zamknij"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-    <p>„Czas na zabawę” łączy bazy WolandIT: wydarzenia Warszawy i Wrocławia, koncerty, teatry, wystawy w muzeach i galeriach, repertuar kin, premiery filmów i gier oraz spotkania KMF Sagitta. Dane odświeżają się automatycznie w repozytoriach na GitHubie.</p>
+    <p>„Czas na zabawę” łączy bazy WolandIT: wydarzenia Warszawy i Wrocławia, koncerty, teatry, wystawy w muzeach i galeriach, repertuar kin, osobne zakładki z premierami gier i filmów, nowości w streamingu oraz spotkania KMF Sagitta. Dane odświeżają się automatycznie w repozytoriach na GitHubie.</p>
     <p class="promo">Strona stworzona przez <a href="https://linktr.ee/czas" target="_blank" rel="noopener">WolandIT</a> • <a href="https://po1.pl" target="_blank" rel="noopener">po1.pl</a> • strony internetowe i branding</p>
     <p class="promo">Aplikacja Sagitta – oficjalna aplikacja klubu KMF Sagitta: kalendarz fantasy, książka dnia i spotkania → <a href="https://play.google.com/store/apps/details?id=pl.kmfsagitta.sagitta_fandom_new" target="_blank" rel="noopener">Google Play</a></p>
     <button type="button" class="btn2" data-closeabout>Zamknij</button>

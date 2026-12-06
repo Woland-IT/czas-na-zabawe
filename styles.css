@@ -370,3 +370,37 @@ body[data-view="miasto"] .tnav { display: none !important; }
 .install-dlg .fine { color: var(--muted); font-size: .8rem; margin: 10px 0 0; line-height: 1.4; }
 body.standalone [data-install],
 body.standalone #menuInstall { display: none !important; }
+
+/* zakładki Premiery gier / Kino / Streaming */
+.bnav a { max-width: none; font-size: .64rem; gap: 2px; padding: 0 2px; }
+.bnav a .ic { width: 22px; height: 22px; }
+.bnav .nav-l { display: none; }
+.tnav .nav-s { display: none; }
+body[data-view="gry"] .mob-filters,
+body[data-view="kino"] .mob-filters,
+body[data-view="streaming"] .mob-filters,
+body[data-view="gry"] .filterbtn,
+body[data-view="kino"] .filterbtn,
+body[data-view="streaming"] .filterbtn { display: none; }
+@media (max-width: 899px) {
+  body[data-view="gry"] .searchbox,
+  body[data-view="kino"] .searchbox,
+  body[data-view="streaming"] .searchbox { grid-column: 1 / -1; }
+}
+.tab-filters { margin: 4px 0 12px; }
+.tab-filters .chipblock { margin-top: 6px; }
+.tab-filters .chipblock:first-child { margin-top: 0; }
+.vcount { margin: 6px 0 0; font-weight: 650; color: var(--ink); }
+.ssub a { color: var(--blue); font-weight: 600; }
+.posterimg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hero .posterimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cta.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+.cta.ghost:hover { border-color: var(--blue); color: var(--blue); }
+@media (min-width: 900px) {
+  .tnav { flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 0; }
+  .tnav a { padding: 8px 10px; font-size: .86rem; }
+  .bnav .nav-l { display: inline; }
+  .tab-filters .chipblock { display: flex; }
+}
+
+.dbody .cta + .cta { margin-top: 8px; }
